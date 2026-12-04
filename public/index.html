@@ -1394,16 +1394,25 @@
             </div>
             <div class="row campi-fine" id="rigaFine" style="margin-top:12px" hidden>
                 <div class="field">
-                    <label for="tipoFine">Scadenza o vendita · opzionale</label>
-                    <select id="tipoFine">
-                        <option value="">— Nessuna —</option>
-                        <option value="scadenza">⏳ Data di scadenza</option>
-                        <option value="vendita">💰 Data di vendita</option>
-                    </select>
+                    <label for="dataFine" id="lblDataFine">Data di scadenza del titolo · opzionale</label>
+                    <input type="date" id="dataFine">
                 </div>
                 <div class="field">
-                    <label for="dataFine">Data scadenza / vendita</label>
-                    <input type="date" id="dataFine" disabled>
+                    <label for="tipoFine">Tipo di data</label>
+                    <select id="tipoFine">
+                        <option value="scadenza">⏳ Scadenza</option>
+                        <option value="vendita">💰 Vendita</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row campi-fine" id="rigaPolizza" style="margin-top:12px" hidden>
+                <div class="field">
+                    <label for="controvalore">Controvalore · opzionale</label>
+                    <input type="number" id="controvalore" step="0.01" min="0" placeholder="0,00" inputmode="decimal">
+                </div>
+                <div class="field">
+                    <label for="riscatto">Riscatto · opzionale</label>
+                    <input type="number" id="riscatto" step="0.01" min="0" placeholder="0,00" inputmode="decimal">
                 </div>
             </div>
             <div class="row" style="margin-top:12px">
@@ -1904,17 +1913,24 @@
                     <label for="movDlgData">Data</label>
                     <input type="date" id="movDlgData" min="2026-01-01" max="2046-12-31" required>
                 </div>
+                <div class="field campi-fine" id="movDlgCampiFineData" hidden>
+                    <label for="movDlgDataFine" id="lblMovDlgDataFine">Data di scadenza del titolo · opzionale</label>
+                    <input type="date" id="movDlgDataFine">
+                </div>
                 <div class="field campi-fine" id="movDlgCampiFine" hidden>
-                    <label for="movDlgTipoFine">Scadenza o vendita · opzionale</label>
+                    <label for="movDlgTipoFine">Tipo di data</label>
                     <select id="movDlgTipoFine">
-                        <option value="">— Nessuna —</option>
-                        <option value="scadenza">⏳ Data di scadenza</option>
-                        <option value="vendita">💰 Data di vendita</option>
+                        <option value="scadenza">⏳ Scadenza</option>
+                        <option value="vendita">💰 Vendita</option>
                     </select>
                 </div>
-                <div class="field campi-fine" id="movDlgCampiFineData" hidden>
-                    <label for="movDlgDataFine">Data scadenza / vendita</label>
-                    <input type="date" id="movDlgDataFine" disabled>
+                <div class="field campi-fine" id="movDlgCampiPolizza" hidden>
+                    <label for="movDlgControvalore">Controvalore · opzionale</label>
+                    <input type="number" id="movDlgControvalore" step="0.01" min="0" placeholder="0,00" inputmode="decimal">
+                </div>
+                <div class="field campi-fine" id="movDlgCampiPolizzaRiscatto" hidden>
+                    <label for="movDlgRiscatto">Riscatto · opzionale</label>
+                    <input type="number" id="movDlgRiscatto" step="0.01" min="0" placeholder="0,00" inputmode="decimal">
                 </div>
                 <div class="field">
                     <label for="movDlgImporto">Importo</label>
@@ -2640,6 +2656,7 @@
                     lista.map(function (c) {
                         return '<option value="' + escapeHtml(c.value) + '">' + c.label + '</option>';
                     }).join("");
+                aggiornaCampiFineForm();
             }
 
             function aggiungi() {
@@ -2666,6 +2683,8 @@
                 if (!importo || importo <= 0) { return mostraToast("Importo non valido", true); }
                 var fine = tipo === "investimento" ? leggiFine("tipoFine", "dataFine", data) : { ok: true, tipoFine: "" };
                 if (!fine.ok) { return mostraToast(fine.msg, true); }
+                var polizza = leggiPolizza(tipo, categoria, "controvalore", "riscatto");
+                if (!polizza.ok) { return mostraToast(polizza.msg, true); }
 
                 var nuovo = {
                     id: Date.now() + Math.random(),
@@ -2673,12 +2692,15 @@
                     pagamento: pagamento, descrizione: descrizione, importo: importo
                 };
                 applicaFine(nuovo, fine);
+                applicaPolizza(nuovo, polizza);
                 tuttiMovimenti.push(nuovo);
                 salva();
                 document.getElementById("descrizione").value = "";
-                document.getElementById("tipoFine").value = "";
+                document.getElementById("tipoFine").value = "scadenza";
                 document.getElementById("dataFine").value = "";
-                aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine");
+                document.getElementById("controvalore").value = "";
+                document.getElementById("riscatto").value = "";
+                aggiornaCampiFineForm();
                 document.getElementById("importo").value = "";
                 render();
                 mostraToast(annoData !== annoCorrente ? "Investimento aggiunto nel " + annoData + " ✓" : "Movimento aggiunto ✓");
@@ -2704,13 +2726,15 @@
                 document.getElementById("movDlgData").min = annoMinimoPer(tipoNorm(m.tipo)) + "-01-01";
                 document.getElementById("movDlgImporto").value = m.importo;
                 document.getElementById("movDlgDescrizione").value = m.descrizione || "";
-                document.getElementById("movDlgTipoFine").value = haFine(m) ? m.tipoFine : "";
+                document.getElementById("movDlgTipoFine").value = haFine(m) ? m.tipoFine : "scadenza";
                 document.getElementById("movDlgDataFine").value = haFine(m) ? m.dataFine : "";
+                document.getElementById("movDlgControvalore").value = numPolizza(m.controvalore) != null ? m.controvalore : "";
+                document.getElementById("movDlgRiscatto").value = numPolizza(m.riscatto) != null ? m.riscatto : "";
                 var selTipo = document.getElementById("movDlgTipo");
                 selTipo.innerHTML = document.getElementById("tipo").innerHTML;
                 selTipo.value = tipoNorm(m.tipo);
                 aggiornaCategorieDialog(m.categoria);
-                aggiornaCampiFine("movDlgTipo", ["movDlgCampiFine", "movDlgCampiFineData"], "movDlgTipoFine", "movDlgDataFine");
+                aggiornaCampiFineDialog();
                 var selPag = document.getElementById("movDlgPagamento");
                 selPag.innerHTML = document.getElementById("pagamento").innerHTML;
                 if (m.pagamento && !Array.prototype.some.call(selPag.options, function (o) { return o.value === m.pagamento; })) {
@@ -2762,6 +2786,8 @@
                 if (!pagamento) { return mostraToast("Seleziona un metodo di pagamento", true); }
                 var fine = tipo === "investimento" ? leggiFine("movDlgTipoFine", "movDlgDataFine", data) : { ok: true, tipoFine: "" };
                 if (!fine.ok) { return mostraToast(fine.msg, true); }
+                var polizza = leggiPolizza(tipo, categoria, "movDlgControvalore", "movDlgRiscatto");
+                if (!polizza.ok) { return mostraToast(polizza.msg, true); }
                 m.data = data;
                 m.tipo = tipo;
                 m.categoria = categoria;
@@ -2769,6 +2795,7 @@
                 m.importo = Math.round(importo * 100) / 100;
                 m.descrizione = descrizione;
                 applicaFine(m, fine);
+                applicaPolizza(m, polizza);
                 salva();
                 chiudiModificaMovimento();
                 render();
@@ -3019,7 +3046,7 @@
                     return '<tr>' +
                         '<td class="c-data">' + p[2] + '/' + p[1] + '/' + p[0] + '</td>' +
                         '<td class="c-tipo ' + classeTipo(m.tipo) + '">' + labelTipo(m.tipo).slice(0, 3) + '</td>' +
-                        '<td class="c-cat">' + escapeHtml((iconaCategoria(m.tipo, m.categoria) ? iconaCategoria(m.tipo, m.categoria) + " " : "") + m.categoria) + badgeFine(m) + '</td>' +
+                        '<td class="c-cat">' + escapeHtml((iconaCategoria(m.tipo, m.categoria) ? iconaCategoria(m.tipo, m.categoria) + " " : "") + m.categoria) + badgeFine(m) + badgePolizza(m) + '</td>' +
                         (m.descrizione
                             ? '<td class="desc" title="' + escapeHtml(m.descrizione) + '">' + escapeHtml(m.descrizione) + '</td>'
                             : '<td class="desc desc-empty">—</td>') +
@@ -3412,8 +3439,8 @@
                 return '<span class="fine-badge' + (st.chiuso ? " chiuso" : "") + '" title="' + escapeHtml(st.testo) + '">' + etich + fmtData(m.dataFine) + '</span>';
             }
             function leggiFine(selTipo, inpData, dataAcquisto) {
-                var t = document.getElementById(selTipo).value, d = document.getElementById(inpData).value;
-                if (!t) return { ok: true, tipoFine: "", dataFine: "" };
+                var t = document.getElementById(selTipo).value || "scadenza", d = document.getElementById(inpData).value;
+                if (!d) return { ok: true, tipoFine: "", dataFine: "" };
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, msg: "Inserisci la data di " + (t === "vendita" ? "vendita" : "scadenza") };
                 if (d < dataAcquisto) return { ok: false, msg: "La data di " + (t === "vendita" ? "vendita" : "scadenza") + " non può precedere l'acquisto" };
                 return { ok: true, tipoFine: t, dataFine: d };
@@ -3422,11 +3449,56 @@
                 if (m.tipo === "investimento" && fine.tipoFine) { m.tipoFine = fine.tipoFine; m.dataFine = fine.dataFine; }
                 else { delete m.tipoFine; delete m.dataFine; }
             }
-            function aggiornaCampiFine(selTipoMov, ids, selTipo, inpData) {
+            function aggiornaCampiFine(selTipoMov, ids, selTipo, lblData, selCat, idsPolizza) {
                 var inv = document.getElementById(selTipoMov).value === "investimento";
                 ids.forEach(function (id) { document.getElementById(id).hidden = !inv; });
-                var dEl = document.getElementById(inpData);
-                dEl.disabled = !document.getElementById(selTipo).value;
+                var vendita = document.getElementById(selTipo).value === "vendita";
+                document.getElementById(lblData).textContent = (vendita ? "Data di vendita del titolo" : "Data di scadenza del titolo") + " · opzionale";
+                var pol = inv && isPolizzaVita(document.getElementById(selCat).value);
+                idsPolizza.forEach(function (id) { document.getElementById(id).hidden = !pol; });
+            }
+            function aggiornaCampiFineForm() {
+                aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "lblDataFine", "categoria", ["rigaPolizza"]);
+            }
+            function aggiornaCampiFineDialog() {
+                aggiornaCampiFine("movDlgTipo", ["movDlgCampiFine", "movDlgCampiFineData"], "movDlgTipoFine", "lblMovDlgDataFine",
+                    "movDlgCategoria", ["movDlgCampiPolizza", "movDlgCampiPolizzaRiscatto"]);
+            }
+            // Assicurazione sulla vita: controvalore e valore di riscatto della polizza
+            function isPolizzaVita(cat) { return String(cat || "").trim().toLowerCase() === "assicurazione sulla vita"; }
+            function numPolizza(v) { return typeof v === "number" && isFinite(v) && v >= 0 ? v : null; }
+            function haPolizza(m) { return m.tipo === "investimento" && isPolizzaVita(m.categoria) && (numPolizza(m.controvalore) != null || numPolizza(m.riscatto) != null); }
+            function leggiPolizza(tipo, categoria, inpControvalore, inpRiscatto) {
+                if (tipo !== "investimento" || !isPolizzaVita(categoria)) return { ok: true };
+                var res = { ok: true }, campi = [[inpControvalore, "controvalore", "Controvalore"], [inpRiscatto, "riscatto", "Riscatto"]];
+                for (var i = 0; i < campi.length; i++) {
+                    var raw = document.getElementById(campi[i][0]).value.trim();
+                    if (raw === "") continue;
+                    var n = parseFloat(raw);
+                    if (!isFinite(n) || n < 0) return { ok: false, msg: campi[i][2] + " non valido" };
+                    res[campi[i][1]] = Math.round(n * 100) / 100;
+                }
+                return res;
+            }
+            function applicaPolizza(m, pol) {
+                if (m.tipo === "investimento" && isPolizzaVita(m.categoria)) {
+                    if (pol.controvalore != null) m.controvalore = pol.controvalore; else delete m.controvalore;
+                    if (pol.riscatto != null) m.riscatto = pol.riscatto; else delete m.riscatto;
+                } else { delete m.controvalore; delete m.riscatto; }
+            }
+            function testoPolizza(m) {
+                if (!haPolizza(m)) return "";
+                var p = [];
+                if (numPolizza(m.controvalore) != null) p.push("controvalore " + fmt(m.controvalore));
+                if (numPolizza(m.riscatto) != null) p.push("riscatto " + fmt(m.riscatto));
+                return p.join(" · ");
+            }
+            function badgePolizza(m) {
+                if (!haPolizza(m)) return "";
+                var p = [];
+                if (numPolizza(m.controvalore) != null) p.push("🛡️ Contr. " + fmt(m.controvalore));
+                if (numPolizza(m.riscatto) != null) p.push("↩️ Risc. " + fmt(m.riscatto));
+                return p.map(function (t) { return '<span class="fine-badge">' + escapeHtml(t) + '</span>'; }).join("");
             }
             function renderScadenze() {
                 var lista = tuttiInvestimenti().slice();
@@ -3457,7 +3529,7 @@
                     var st = statoFine(m), ico = iconaCategoria(m.tipo, m.categoria);
                     var titolo = (ico ? ico + " " : "") + m.categoria + (m.descrizione ? " · " + m.descrizione : "");
                     var fine = haFine(m) ? (m.tipoFine === "vendita" ? "💰 Vendita " : "⏳ Scadenza ") + fmtData(m.dataFine) : "—";
-                    return '<tr><td>' + escapeHtml(titolo) + '</td><td>' + fmtData(m.data) + '</td>' +
+                    return '<tr><td>' + escapeHtml(titolo) + badgePolizza(m) + '</td><td>' + fmtData(m.data) + '</td>' +
                         '<td class="num inv" style="text-align:right">' + fmt(m.importo) + '</td>' +
                         '<td>' + fine + '</td>' +
                         '<td><span class="fine-badge' + (st.chiuso ? " chiuso" : "") + '" style="margin-left:0">' + escapeHtml(st.testo) + '</span></td></tr>';
@@ -3878,7 +3950,7 @@
                     var p = m.data.split("-");
                     return '<div class="ultimo"><span class="u-ico">' + escapeHtml(iconaCategoria(m.tipo, m.categoria) || "•") + '</span>' +
                         '<div class="u-txt"><div class="u-cat">' + escapeHtml(m.categoria) + '</div>' +
-                        '<div class="u-meta">' + p[2] + '/' + p[1] + ' · ' + escapeHtml(m.pagamento || "—") + (m.descrizione ? ' · ' + escapeHtml(m.descrizione) : '') + (haFine(m) ? ' · ' + (m.tipoFine === "vendita" ? "vendita " : "scadenza ") + fmtData(m.dataFine) : '') + '</div></div>' +
+                        '<div class="u-meta">' + p[2] + '/' + p[1] + ' · ' + escapeHtml(m.pagamento || "—") + (m.descrizione ? ' · ' + escapeHtml(m.descrizione) : '') + (haFine(m) ? ' · ' + (m.tipoFine === "vendita" ? "vendita " : "scadenza ") + fmtData(m.dataFine) : '') + (haPolizza(m) ? ' · ' + escapeHtml(testoPolizza(m)) : '') + '</div></div>' +
                         '<span class="num ' + coloreTipo(m.tipo) + '">' + segnoTipo(m.tipo) + ' ' + fmt(m.importo) + '</span></div>';
                 }).join("");
             }
@@ -3970,13 +4042,14 @@
             function esportaAnnoCorrente() {
                 var lista = movimentiAnno(annoCorrente);
                 if (!lista.length) return mostraToast("Nessun dato nel " + annoCorrente, true);
-                var righe = [["Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo", "Scadenza/Vendita", "Data scadenza/vendita"]];
+                var righe = [["Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo", "Scadenza/Vendita", "Data scadenza/vendita", "Controvalore", "Riscatto"]];
                 lista.slice().sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
                     righe.push([m.data, labelTipo(m.tipo), m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2),
-                        haFine(m) ? (m.tipoFine === "vendita" ? "Vendita" : "Scadenza") : "", haFine(m) ? m.dataFine : ""]);
+                        haFine(m) ? (m.tipoFine === "vendita" ? "Vendita" : "Scadenza") : "", haFine(m) ? m.dataFine : "",
+                        haPolizza(m) && numPolizza(m.controvalore) != null ? m.controvalore.toFixed(2) : "", haPolizza(m) && numPolizza(m.riscatto) != null ? m.riscatto.toFixed(2) : ""]);
                 });
                 girofondiAnno(annoCorrente).sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
-                    righe.push([m.data, "Girofondo", descrizioneGiro(m), "", m.descrizione || "", m.importo.toFixed(2), "", ""]);
+                    righe.push([m.data, "Girofondo", descrizioneGiro(m), "", m.descrizione || "", m.importo.toFixed(2), "", "", "", ""]);
                 });
                 scaricaCSV(righe, "bilancio_" + annoCorrente + ".csv");
                 mostraToast("CSV " + annoCorrente + " scaricato");
@@ -3984,10 +4057,11 @@
 
             function esportaTutti() {
                 if (!tuttiMovimenti.length) return mostraToast("Nessun dato", true);
-                var righe = [["Anno", "Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo", "Scadenza/Vendita", "Data scadenza/vendita"]];
+                var righe = [["Anno", "Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo", "Scadenza/Vendita", "Data scadenza/vendita", "Controvalore", "Riscatto"]];
                 tuttiMovimenti.slice().sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
                     righe.push([m.data.split("-")[0], m.data, labelTipo(m.tipo), isGiro(m) ? descrizioneGiro(m) : m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2),
-                        haFine(m) ? (m.tipoFine === "vendita" ? "Vendita" : "Scadenza") : "", haFine(m) ? m.dataFine : ""]);
+                        haFine(m) ? (m.tipoFine === "vendita" ? "Vendita" : "Scadenza") : "", haFine(m) ? m.dataFine : "",
+                        haPolizza(m) && numPolizza(m.controvalore) != null ? m.controvalore.toFixed(2) : "", haPolizza(m) && numPolizza(m.riscatto) != null ? m.riscatto.toFixed(2) : ""]);
                 });
                 scaricaCSV(righe, "bilancio_tutti_anni.csv");
                 mostraToast("CSV completo scaricato");
@@ -3997,10 +4071,12 @@
             aggiornaSelettoreAnni();
 
             selAnno.addEventListener("change", function (e) { cambiaAnno(e.target.value); });
-            document.getElementById("tipo").addEventListener("change", function () { aggiornaCategorie(); aggiornaLimitiData(); aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine"); });
-            document.getElementById("tipoFine").addEventListener("change", function () { aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine"); });
-            document.getElementById("movDlgTipoFine").addEventListener("change", function () { aggiornaCampiFine("movDlgTipo", ["movDlgCampiFine", "movDlgCampiFineData"], "movDlgTipoFine", "movDlgDataFine"); });
-            aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine");
+            document.getElementById("tipo").addEventListener("change", function () { aggiornaCategorie(); aggiornaLimitiData(); aggiornaCampiFineForm(); });
+            document.getElementById("tipoFine").addEventListener("change", aggiornaCampiFineForm);
+            document.getElementById("categoria").addEventListener("change", aggiornaCampiFineForm);
+            document.getElementById("movDlgTipoFine").addEventListener("change", aggiornaCampiFineDialog);
+            document.getElementById("movDlgCategoria").addEventListener("change", aggiornaCampiFineDialog);
+            aggiornaCampiFineForm();
             document.getElementById("btnAggiungi").addEventListener("click", aggiungi);
             document.getElementById("btnGirofondo").addEventListener("click", registraGirofondo);
             document.getElementById("btnSaldiIniziali").addEventListener("click", salvaSaldiIniziali);
@@ -4048,10 +4124,10 @@
             });
             document.getElementById("movDlgAnnulla").addEventListener("click", chiudiModificaMovimento);
             document.getElementById("movDlgTipo").addEventListener("change", function () {
-                aggiornaCampiFine("movDlgTipo", ["movDlgCampiFine", "movDlgCampiFineData"], "movDlgTipoFine", "movDlgDataFine");
                 document.getElementById("movDlgData").min = annoMinimoPer(document.getElementById("movDlgTipo").value) + "-01-01";
                 var cat = document.getElementById("movDlgCategoria").value;
                 aggiornaCategorieDialog(movInModifica && tipoNorm(movInModifica.tipo) === document.getElementById("movDlgTipo").value ? movInModifica.categoria : cat);
+                aggiornaCampiFineDialog();
             });
             document.getElementById("movDialog").addEventListener("close", function () { movInModifica = null; });
             document.getElementById("btnExport").addEventListener("click", esportaAnnoCorrente);

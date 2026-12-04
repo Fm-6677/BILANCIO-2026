@@ -474,6 +474,8 @@
         .stat.p::before { background: var(--sage-2) }
         .stat.b::before { background: var(--blue-2) }
         .stat.y::before { background: var(--gold) }
+        .stat.i::before { background: var(--gold-2) }
+        .inv { color: var(--gold-2) }
 
         .stat:hover {
             background: var(--surface-2)
@@ -571,6 +573,7 @@
         .tipo-entrata { color: var(--green-2); font-weight: 500 }
         .tipo-spesa { color: var(--terra-2); font-weight: 500 }
         .tipo-risparmio { color: var(--sage-2); font-weight: 500 }
+        .tipo-investimento { color: var(--gold-2); font-weight: 500 }
 
         .empty {
             text-align: center;
@@ -666,6 +669,7 @@
         .bar-ent { background: var(--green-2) }
         .bar-sp { background: var(--terra) }
         .bar-sav { background: var(--sage) }
+        .bar-inv { background: var(--gold) }
 
         /* ============ TOOLBAR ============ */
         .toolbar {
@@ -825,6 +829,7 @@
         .cat-group.g h3 { color: var(--green-2); }
         .cat-group.r h3 { color: var(--terra-2); }
         .cat-group.p h3 { color: var(--sage-2); }
+        .cat-group.i h3 { color: var(--gold-2); }
 
         .cat-row {
             display: flex;
@@ -1014,7 +1019,7 @@
 
         /* Tabelle report: scorrimento orizzontale con prima colonna fissa */
         .table-wrap { -webkit-overflow-scrolling: touch; max-width: 100% }
-        table.report { min-width: 520px }
+        table.report { min-width: 620px }
         table.report th:first-child,
         table.report td:first-child {
             position: sticky;
@@ -1320,6 +1325,10 @@
                     <div class="lbl">Risparmi</div>
                     <div class="val sav" id="totRisparmi">€ 0,00</div>
                 </div>
+                <div class="stat i">
+                    <div class="lbl">Investimenti</div>
+                    <div class="val inv" id="totInvestimenti">€ 0,00</div>
+                </div>
                 <div class="stat b">
                     <div class="lbl">Saldo disponibile</div>
                     <div class="val" id="totSaldo">€ 0,00</div>
@@ -1342,6 +1351,7 @@
                         <option value="entrata">🌿 Entrata</option>
                         <option value="spesa">🔥 Spesa</option>
                         <option value="risparmio">🌾 Risparmio</option>
+                        <option value="investimento">📊 Investimento</option>
                     </select>
                 </div>
             </div>
@@ -1373,6 +1383,7 @@
                         <option value="Carta di Debito">💳 Carta di Debito</option>
                         <option value="PayPal">🅿️ PayPal</option>
                         <option value="Bonifico">🏦 Bonifico</option>
+                        <option value="RID">🔁 RID</option>
                     </select>
                 </div>
             </div>
@@ -1407,6 +1418,7 @@
                             <option value="spesa">🔥 Spesa</option>
                             <option value="entrata">🌿 Entrata</option>
                             <option value="risparmio">🌾 Risparmio</option>
+                            <option value="investimento">📊 Investimento</option>
                         </select>
                     </div>
                     <div class="field emoji">
@@ -1446,6 +1458,7 @@
                         <option value="entrata">🌿 Entrate</option>
                         <option value="spesa">🔥 Spese</option>
                         <option value="risparmio">🌾 Risparmi</option>
+                        <option value="investimento">📊 Investimenti</option>
                     </select>
                 </div>
                 <div class="field">
@@ -1504,6 +1517,10 @@
                     <div class="lbl">Risparmi accumulati</div>
                     <div class="val sav" id="risparmiAccumulati">€ 0,00</div>
                 </div>
+                <div class="stat i">
+                    <div class="lbl">Investimenti accumulati</div>
+                    <div class="val inv" id="investimentiAccumulati">€ 0,00</div>
+                </div>
             </div>
             <h3 class="sub-title">Saldo progressivo mese per mese</h3>
             <div class="chart-box" id="graficoSaldo"></div>
@@ -1521,6 +1538,7 @@
                             <th style="text-align:right">Entrate</th>
                             <th style="text-align:right">Spese</th>
                             <th style="text-align:right">Risparmi</th>
+                            <th style="text-align:right">Investimenti</th>
                             <th style="text-align:right">Saldo</th>
                             <th style="text-align:right">%</th>
                             <th style="text-align:right">Progressivo</th>
@@ -1543,6 +1561,7 @@
                             <th style="text-align:right">Entrate</th>
                             <th style="text-align:right">Spese</th>
                             <th style="text-align:right">Risparmi</th>
+                            <th style="text-align:right">Investimenti</th>
                             <th style="text-align:right">Saldo</th>
                             <th style="text-align:right">%</th>
                             <th style="text-align:right">Cumulato</th>
@@ -1574,6 +1593,7 @@
                             <th style="text-align:right">Entrate</th>
                             <th style="text-align:right">Spese</th>
                             <th style="text-align:right">Risparmi</th>
+                            <th style="text-align:right">Investimenti</th>
                             <th style="text-align:right">Saldo</th>
                             <th style="text-align:right">% spese</th>
                         </tr>
@@ -1587,12 +1607,13 @@
         <section class="page" id="pagina-report" data-page="report">
         <div class="card half">
             <div class="card-head">
-                <h2><span class="ico">📈</span> Entrate, spese e risparmi per mese <span class="badge-year" id="annoGrafico"></span></h2>
+                <h2><span class="ico">📈</span> Entrate, spese, risparmi e investimenti per mese <span class="badge-year" id="annoGrafico"></span></h2>
             </div>
             <div class="legend">
                 <span><span class="dot" style="background:var(--green-2)"></span>Entrate</span>
                 <span><span class="dot" style="background:var(--terra-2)"></span>Spese</span>
                 <span><span class="dot" style="background:var(--sage-2)"></span>Risparmi</span>
+                <span><span class="dot" style="background:var(--gold)"></span>Investimenti</span>
             </div>
             <div id="reportMensile"></div>
         </div>
@@ -1616,12 +1637,13 @@
                 <div class="field">
                     <label for="repFonte">Dati</label>
                     <select id="repFonte">
-                        <option value="mensile">Entrate, spese e risparmi per mese</option>
+                        <option value="mensile">Entrate, spese, risparmi e investimenti per mese</option>
                         <option value="saldo_mensile">Saldo mensile</option>
                         <option value="saldo_progressivo">Saldo progressivo</option>
                         <option value="cat_spesa">Spese per categoria</option>
                         <option value="cat_entrata">Entrate per categoria</option>
                         <option value="cat_risparmio">Risparmi per categoria</option>
+                        <option value="cat_investimento">Investimenti per tipologia</option>
                         <option value="pagamenti">Spese per metodo di pagamento</option>
                         <option value="anni">Confronto tra anni</option>
                     </select>
@@ -1686,6 +1708,14 @@
                 <h3><span class="preview">✎</span> Modifica movimento</h3>
                 <p class="hint" id="movDlgInfo"></p>
                 <div class="field">
+                    <label for="movDlgTipo">Tipo</label>
+                    <select id="movDlgTipo" required></select>
+                </div>
+                <div class="field">
+                    <label for="movDlgCategoria">Categoria</label>
+                    <select id="movDlgCategoria" required></select>
+                </div>
+                <div class="field">
                     <label for="movDlgData">Data</label>
                     <input type="date" id="movDlgData" min="2026-01-01" max="2046-12-31" required>
                 </div>
@@ -1729,6 +1759,7 @@
             var CATEGORIE = {
                 entrata: [
                     { value: "Stipendio", label: "💼 Stipendio" },
+                    { value: "Banca", label: "🏦 Banca" },
                     { value: "Pensione", label: "👴 Pensione" },
                     { value: "Bonus e premi", label: "🎁 Bonus e premi" },
                     { value: "Rimborsi", label: "↩️ Rimborsi" },
@@ -1753,19 +1784,27 @@
                     { value: "Fondo pensione", label: "👴 Fondo pensione" },
                     { value: "Obiettivo di risparmio", label: "🎯 Obiettivo di risparmio" },
                     { value: "Altro (risparmi)", label: "📌 Altro" }
+                ],
+                investimento: [
+                    { value: "Titoli di Stato - BTP", label: "🏛️ Titoli di Stato - BTP" },
+                    { value: "Azioni", label: "📈 Azioni" },
+                    { value: "Obbligazioni", label: "🧾 Obbligazioni" },
+                    { value: "ETF", label: "🧺 ETF" },
+                    { value: "Assicurazione sulla vita", label: "🛡️ Assicurazione sulla vita" }
                 ]
             };
 
             var CAT_STORAGE_KEY_V1 = "bilancio_categorie_custom_v1";
             var CAT_STORAGE_KEY = "bilancio_categorie_v2";
-            var TIPI_CAT = ["entrata", "spesa", "risparmio"];
+            var TIPI_CAT = ["entrata", "spesa", "risparmio", "investimento"];
             var ICONA_DEFAULT = "🏷️";
             var ICONE = [
                 "💼", "👴", "🎁", "↩️", "📈", "💱", "✨", "📌", "💰", "💵", "💶", "💳", "🪙", "🧾", "🏦", "🛟",
                 "🎯", "🐷", "🏠", "🔑", "🛋️", "🧹", "🔧", "💡", "🔥", "💧", "📶", "📱", "💻", "📺", "🛒", "🍎",
                 "🥖", "🍕", "☕", "🍷", "🍽️", "🚗", "⛽", "🚌", "🚆", "✈️", "🚲", "🅿️", "❤️", "💊", "🏥", "🦷",
                 "🏋️", "💇", "🧴", "🎉", "🎬", "🎮", "🎵", "📚", "🎨", "⚽", "🏖️", "🧳", "👕", "👟", "👶", "🎓",
-                "✏️", "🐶", "🐱", "🌱", "🎂", "💍", "🎄", "🛡️", "⚖️", "🏛️", "🧑‍💻", "🛠️", "📦", "🔁", "🙏", "🏷️"
+                "✏️", "🐶", "🐱", "🌱", "🎂", "💍", "🎄", "🛡️", "⚖️", "🏛️", "🧑‍💻", "🛠️", "📦", "🔁", "🙏", "🏷️",
+                "📊", "🧺", "💹", "🪙"
             ];
             // Struttura: { entrata: [{ value, emoji, predefinita }], spesa: [...], risparmio: [...] }
             var categorie = {};
@@ -1792,6 +1831,14 @@
                         return { value: c.value, emoji: typeof c.emoji === "string" ? c.emoji : "", predefinita: !!c.predefinita };
                     }) : [];
                 });
+                // Dati salvati prima dell'introduzione degli investimenti: aggiunge le nuove voci predefinite
+                if (!Array.isArray(obj.investimento)) {
+                    var pred = categoriePredefinite();
+                    res.investimento = pred.investimento;
+                    if (!res.entrata.some(function (c) { return c.value === "Banca"; })) {
+                        res.entrata.splice(Math.min(1, res.entrata.length), 0, pred.entrata.filter(function (c) { return c.value === "Banca"; })[0]);
+                    }
+                }
                 return res;
             }
             function caricaCategorieCustom() {
@@ -2194,10 +2241,12 @@
                 return "€ " + n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             }
             function fmtPerc(n) { return n.toFixed(1).replace(".", ",") + "%"; }
-            function labelTipo(t) { return t === "entrata" ? "Entrata" : t === "spesa" ? "Spesa" : "Risparmio"; }
-            function classeTipo(t) { return t === "entrata" ? "tipo-entrata" : t === "spesa" ? "tipo-spesa" : "tipo-risparmio"; }
-            function segnoTipo(t) { return t === "entrata" ? "+" : "−"; }
-            function coloreTipo(t) { return t === "entrata" ? "pos" : t === "spesa" ? "neg" : "sav"; }
+            function labelTipo(t) { return t === "entrata" ? "Entrata" : t === "spesa" ? "Spesa" : t === "investimento" ? "Investimento" : "Risparmio"; }
+            function classeTipo(t) { return t === "entrata" ? "tipo-entrata" : t === "spesa" ? "tipo-spesa" : t === "investimento" ? "tipo-investimento" : "tipo-risparmio"; }
+            function segnoTipo(t) { return t === "entrata" ? "+" : t === "spesa" ? "−" : "↗"; }
+            function coloreTipo(t) { return t === "entrata" ? "pos" : t === "spesa" ? "neg" : t === "investimento" ? "inv" : "sav"; }
+            // Risparmi e investimenti sono indipendenti: il saldo considera solo entrate e spese
+            function tipoNorm(t) { return t === "entrata" || t === "spesa" || t === "investimento" ? t : "risparmio"; }
             function escapeHtml(s) {
                 return String(s).replace(/[&<>"']/g, function (c) {
                     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -2295,6 +2344,10 @@
                 document.getElementById("movDlgData").value = m.data;
                 document.getElementById("movDlgImporto").value = m.importo;
                 document.getElementById("movDlgDescrizione").value = m.descrizione || "";
+                var selTipo = document.getElementById("movDlgTipo");
+                selTipo.innerHTML = document.getElementById("tipo").innerHTML;
+                selTipo.value = tipoNorm(m.tipo);
+                aggiornaCategorieDialog(m.categoria);
                 var selPag = document.getElementById("movDlgPagamento");
                 selPag.innerHTML = document.getElementById("pagamento").innerHTML;
                 if (m.pagamento && !Array.prototype.some.call(selPag.options, function (o) { return o.value === m.pagamento; })) {
@@ -2306,6 +2359,21 @@
                 var dlg = document.getElementById("movDialog");
                 if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
                 document.getElementById("movDlgData").focus();
+            }
+            function aggiornaCategorieDialog(selezionata) {
+                var tipo = document.getElementById("movDlgTipo").value;
+                var sel = document.getElementById("movDlgCategoria");
+                var lista = categorieDi(tipo);
+                var html = '<option value="">— Seleziona —</option>' + lista.map(function (c) {
+                    return '<option value="' + escapeHtml(c.value) + '">' + c.label + '</option>';
+                }).join("");
+                var m = movInModifica;
+                if (m && selezionata && tipoNorm(m.tipo) === tipo && !lista.some(function (c) { return c.value === selezionata; })) {
+                    html += '<option value="' + escapeHtml(selezionata) + '">' + escapeHtml(selezionata) + '</option>';
+                }
+                sel.innerHTML = html;
+                sel.value = selezionata || "";
+                if (sel.value !== (selezionata || "")) sel.value = "";
             }
             function chiudiModificaMovimento() {
                 var dlg = document.getElementById("movDialog");
@@ -2319,6 +2387,9 @@
                 var importo = parseFloat(document.getElementById("movDlgImporto").value);
                 var descrizione = document.getElementById("movDlgDescrizione").value.trim();
                 var pagamento = document.getElementById("movDlgPagamento").value;
+                var tipo = document.getElementById("movDlgTipo").value;
+                var categoria = document.getElementById("movDlgCategoria").value;
+                if (!categoria) { return mostraToast("Seleziona una categoria", true); }
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) { return mostraToast("Inserisci una data valida", true); }
                 var anno = parseInt(data.slice(0, 4), 10);
                 if (anno < ANNO_INIZIO || anno > ANNO_FINE) {
@@ -2327,6 +2398,8 @@
                 if (!importo || importo <= 0 || !isFinite(importo)) { return mostraToast("Importo non valido", true); }
                 if (!pagamento) { return mostraToast("Seleziona un metodo di pagamento", true); }
                 m.data = data;
+                m.tipo = tipo;
+                m.categoria = categoria;
                 m.pagamento = pagamento;
                 m.importo = Math.round(importo * 100) / 100;
                 m.descrizione = descrizione;
@@ -2446,10 +2519,11 @@
             function renderInfoFiltri(filtrati, totale) {
                 var info = document.getElementById("filtriInfo");
                 if (!totale) { info.innerHTML = ""; return; }
-                var e = 0, s = 0, r = 0;
+                var e = 0, s = 0, r = 0, inv = 0;
                 filtrati.forEach(function (m) {
                     if (m.tipo === "entrata") e += m.importo;
                     else if (m.tipo === "spesa") s += m.importo;
+                    else if (m.tipo === "investimento") inv += m.importo;
                     else r += m.importo;
                 });
                 var conteggio = filtriAttivi()
@@ -2459,6 +2533,7 @@
                 if (e) tot.push('<span>Entrate <b class="pos">' + fmt(e) + '</b></span>');
                 if (s) tot.push('<span>Spese <b class="neg">' + fmt(s) + '</b></span>');
                 if (r) tot.push('<span>Risparmi <b class="sav">' + fmt(r) + '</b></span>');
+                if (inv) tot.push('<span>Investimenti <b class="inv">' + fmt(inv) + '</b></span>');
                 info.innerHTML = '<span>' + conteggio + '</span>' +
                     (tot.length ? '<span class="tot">' + tot.join("") + '</span>' : "") +
                     '<span class="spacer"></span>' +
@@ -2468,13 +2543,13 @@
             function renderTotaliTabella(lista) {
                 var foot = document.getElementById("footMov");
                 if (!lista.length) { foot.innerHTML = ""; return; }
-                var tot = { entrata: 0, spesa: 0, risparmio: 0 }, n = { entrata: 0, spesa: 0, risparmio: 0 };
+                var tot = { entrata: 0, spesa: 0, risparmio: 0, investimento: 0 }, n = { entrata: 0, spesa: 0, risparmio: 0, investimento: 0 };
                 lista.forEach(function (m) {
-                    var t = tot.hasOwnProperty(m.tipo) ? m.tipo : "risparmio";
+                    var t = tipoNorm(m.tipo);
                     tot[t] += m.importo;
                     n[t]++;
                 });
-                var etichette = { entrata: "Totale entrate", spesa: "Totale spese", risparmio: "Totale risparmi" };
+                var etichette = { entrata: "Totale entrate", spesa: "Totale spese", risparmio: "Totale risparmi", investimento: "Totale investimenti" };
                 var presenti = TIPI_CAT.filter(function (t) { return n[t] > 0; });
                 function riga(cls, label, conteggio, valore, colore) {
                     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' +
@@ -2485,9 +2560,9 @@
                 var html = presenti.map(function (t) {
                     return riga("", etichette[t], n[t], segnoTipo(t) + " " + fmt(tot[t]), coloreTipo(t));
                 }).join("");
-                if (presenti.length > 1) {
-                    var saldo = tot.entrata - tot.spesa - tot.risparmio;
-                    html += riga("tot-saldo", filtriAttivi() ? "Saldo filtrato" : "Saldo", lista.length,
+                if (n.entrata && n.spesa) {
+                    var saldo = tot.entrata - tot.spesa;
+                    html += riga("tot-saldo", filtriAttivi() ? "Saldo filtrato (entrate − spese)" : "Saldo (entrate − spese)", n.entrata + n.spesa,
                         (saldo < 0 ? "− " : "") + fmt(Math.abs(saldo)), saldo >= 0 ? "pos" : "neg");
                 }
                 foot.innerHTML = html;
@@ -2527,7 +2602,7 @@
                         '<td class="c-pag"><span class="pay-badge">' + escapeHtml(m.pagamento || "—") + '</span></td>' +
                         '<td class="num ' + coloreTipo(m.tipo) + '">' + segnoTipo(m.tipo) + ' ' + fmt(m.importo) + '</td>' +
                         '<td class="mov-actions">' +
-                        '<button class="btn-del btn-edit-mov" data-id="' + m.id + '" title="Modifica data, importo, pagamento e descrizione" aria-label="Modifica movimento">✎</button>' +
+                        '<button class="btn-del btn-edit-mov" data-id="' + m.id + '" title="Modifica tipo, categoria, data, importo, pagamento e descrizione" aria-label="Modifica movimento">✎</button>' +
                         '<button class="btn-del btn-del-mov" data-id="' + m.id + '" title="Elimina movimento" aria-label="Elimina movimento">✕</button>' +
                         '</td>' +
                         '</tr>';
@@ -2545,18 +2620,14 @@
             }
 
             function renderRiepilogo() {
-                var lista = movimentiAnno(annoCorrente);
-                var e = 0, s = 0, r = 0;
-                lista.forEach(function (m) {
-                    if (m.tipo === "entrata") e += m.importo;
-                    else if (m.tipo === "spesa") s += m.importo;
-                    else r += m.importo;
-                });
-                var saldo = e - s - r;
+                var t = totaliDi(movimentiAnno(annoCorrente));
+                var e = t.e, s = t.s, r = t.r;
+                var saldo = e - s;
                 var perc = e > 0 ? (r / e) * 100 : 0;
                 document.getElementById("totEntrate").textContent = fmt(e);
                 document.getElementById("totSpese").textContent = fmt(s);
                 document.getElementById("totRisparmi").textContent = fmt(r);
+                document.getElementById("totInvestimenti").textContent = fmt(t.i);
                 var el = document.getElementById("totSaldo");
                 el.textContent = fmt(saldo);
                 el.className = "val " + (saldo >= 0 ? "pos" : "neg");
@@ -2568,7 +2639,8 @@
                 var gruppi = [
                     { tipo: "entrata", titolo: "🌿 Entrate", cls: "g", col: "pos" },
                     { tipo: "spesa", titolo: "🔥 Spese", cls: "r", col: "neg" },
-                    { tipo: "risparmio", titolo: "🌾 Risparmi", cls: "p", col: "sav" }
+                    { tipo: "risparmio", titolo: "🌾 Risparmi", cls: "p", col: "sav" },
+                    { tipo: "investimento", titolo: "📊 Investimenti", cls: "i", col: "inv" }
                 ];
                 document.getElementById("catGroups").innerHTML = gruppi.map(function (g) {
                     var tot = {}, totale = 0;
@@ -2603,12 +2675,13 @@
             }
 
             function calcolaMesi(lista) {
-                var res = MESI.map(function () { return { e: 0, s: 0, r: 0 }; });
+                var res = MESI.map(function () { return { e: 0, s: 0, r: 0, i: 0 }; });
                 lista.forEach(function (m) {
                     var idx = parseInt(m.data.split("-")[1], 10) - 1;
                     if (idx >= 0 && idx < 12) {
                         if (m.tipo === "entrata") res[idx].e += m.importo;
                         else if (m.tipo === "spesa") res[idx].s += m.importo;
+                        else if (m.tipo === "investimento") res[idx].i += m.importo;
                         else res[idx].r += m.importo;
                     }
                 });
@@ -2618,35 +2691,37 @@
             function renderGrafico() {
                 var mesi = calcolaMesi(movimentiAnno(annoCorrente));
                 var max = 1;
-                mesi.forEach(function (m) { max = Math.max(max, m.e, m.s, m.r); });
+                mesi.forEach(function (m) { max = Math.max(max, m.e, m.s, m.r, m.i); });
                 document.getElementById("reportMensile").innerHTML = mesi.map(function (m, i) {
-                    var saldo = m.e - m.s - m.r;
+                    var saldo = m.e - m.s;
                     return '<div class="month-block">' +
                         '<div class="month-head"><strong>' + MESI[i] + '</strong><span style="color:' + (saldo >= 0 ? 'var(--green-2)' : 'var(--terra-2)') + ';font-weight:600">' + fmt(saldo) + '</span></div>' +
                         '<div class="bar-wrap"><div class="bar-in bar-ent" style="width:' + (m.e / max) * 100 + '%"></div></div>' +
                         '<div class="bar-wrap thin"><div class="bar-in bar-sp" style="width:' + (m.s / max) * 100 + '%"></div></div>' +
                         '<div class="bar-wrap thin"><div class="bar-in bar-sav" style="width:' + (m.r / max) * 100 + '%"></div></div>' +
+                        '<div class="bar-wrap thin"><div class="bar-in bar-inv" style="width:' + (m.i / max) * 100 + '%"></div></div>' +
                         '</div>';
                 }).join("");
             }
 
             function renderTabellaMesi() {
                 var mesi = calcolaMesi(movimentiAnno(annoCorrente));
-                var te = 0, ts = 0, tr = 0, prog = riportoAl(annoCorrente);
+                var te = 0, ts = 0, tr = 0, ti = 0, prog = riportoAl(annoCorrente);
                 var html = mesi.map(function (m, i) {
-                    var saldo = m.e - m.s - m.r;
+                    var saldo = m.e - m.s;
                     var perc = m.e > 0 ? (m.r / m.e) * 100 : 0;
-                    te += m.e; ts += m.s; tr += m.r;
+                    te += m.e; ts += m.s; tr += m.r; ti += m.i;
                     prog += saldo;
                     var cellaProg = '<td class="num ' + (prog >= 0 ? 'pos' : 'neg') + '">' + fmt(prog) + '</td>';
-                    if (m.e === 0 && m.s === 0 && m.r === 0) {
-                        return '<tr class="zero"><td>' + MESI[i] + '</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>' + cellaProg + '</tr>';
+                    if (m.e === 0 && m.s === 0 && m.r === 0 && m.i === 0) {
+                        return '<tr class="zero"><td>' + MESI[i] + '</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>' + cellaProg + '</tr>';
                     }
                     return '<tr>' +
                         '<td>' + MESI[i] + '</td>' +
                         '<td class="num pos">' + fmt(m.e) + '</td>' +
                         '<td class="num neg">' + fmt(m.s) + '</td>' +
                         '<td class="num sav">' + fmt(m.r) + '</td>' +
+                        '<td class="num inv">' + fmt(m.i) + '</td>' +
                         '<td class="num ' + (saldo >= 0 ? 'pos' : 'neg') + '">' + fmt(saldo) + '</td>' +
                         '<td class="num" style="color:var(--muted)">' + (m.e > 0 ? fmtPerc(perc) : "—") + '</td>' +
                         cellaProg +
@@ -2657,7 +2732,8 @@
                     '<td class="num pos">' + fmt(te) + '</td>' +
                     '<td class="num neg">' + fmt(ts) + '</td>' +
                     '<td class="num sav">' + fmt(tr) + '</td>' +
-                    '<td class="num ' + ((te - ts - tr) >= 0 ? 'pos' : 'neg') + '">' + fmt(te - ts - tr) + '</td>' +
+                    '<td class="num inv">' + fmt(ti) + '</td>' +
+                    '<td class="num ' + ((te - ts) >= 0 ? 'pos' : 'neg') + '">' + fmt(te - ts) + '</td>' +
                     '<td class="num" style="color:var(--muted)">' + (te > 0 ? fmtPerc((tr / te) * 100) : "—") + '</td>' +
                     '<td class="num ' + (prog >= 0 ? 'pos' : 'neg') + '">' + fmt(prog) + '</td>' +
                     '</tr>';
@@ -2690,7 +2766,7 @@
                         righe.push({
                             valore: valore,
                             label: valore === "" ? "— Non indicato" : etichettaPagamento(valore),
-                            n: 0, e: 0, s: 0, r: 0
+                            n: 0, e: 0, s: 0, r: 0, i: 0
                         });
                     }
                     return righe[indice[valore]];
@@ -2703,6 +2779,7 @@
                     x.n++;
                     if (m.tipo === "entrata") x.e += m.importo;
                     else if (m.tipo === "spesa") x.s += m.importo;
+                    else if (m.tipo === "investimento") x.i += m.importo;
                     else x.r += m.importo;
                 });
                 return righe;
@@ -2719,24 +2796,24 @@
                 aggiornaPeriodiPagamenti(movimentiAnno(annoCorrente));
                 var lista = movimentiPeriodoPagamenti();
                 var righe = calcolaPagamenti(lista);
-                var tot = { n: 0, e: 0, s: 0, r: 0 };
-                righe.forEach(function (x) { tot.n += x.n; tot.e += x.e; tot.s += x.s; tot.r += x.r; });
+                var tot = { n: 0, e: 0, s: 0, r: 0, i: 0 };
+                righe.forEach(function (x) { tot.n += x.n; tot.e += x.e; tot.s += x.s; tot.r += x.r; tot.i += x.i; });
                 var body = document.getElementById("bodyPagamenti");
                 var sintesi = document.getElementById("pagamentiSintesi");
                 var periodo = periodoPagamenti ? MESI_ESTESI[parseInt(periodoPagamenti, 10) - 1] + " " + annoCorrente : String(annoCorrente);
 
                 if (!lista.length) {
                     sintesi.innerHTML = "";
-                    body.innerHTML = '<tr><td colspan="7" class="empty">Nessun movimento · ' + periodo + '</td></tr>';
+                    body.innerHTML = '<tr><td colspan="8" class="empty">Nessun movimento · ' + periodo + '</td></tr>';
                     return;
                 }
 
-                // Schede: uscite (spese + risparmi) per metodo, ordinate per importo
-                var usciteTot = tot.s + tot.r;
+                // Schede: uscite (spese + risparmi + investimenti) per metodo, ordinate per importo
+                var usciteTot = tot.s + tot.r + tot.i;
                 sintesi.innerHTML = righe.filter(function (x) { return x.n > 0; })
-                    .sort(function (a, b) { return (b.s + b.r) - (a.s + a.r) || b.e - a.e; })
+                    .sort(function (a, b) { return (b.s + b.r + b.i) - (a.s + a.r + a.i) || b.e - a.e; })
                     .map(function (x) {
-                        var uscite = x.s + x.r;
+                        var uscite = x.s + x.r + x.i;
                         var quota = usciteTot > 0 ? (uscite / usciteTot) * 100 : 0;
                         return '<div class="pay-card">' +
                             '<div class="pc-head"><span>' + escapeHtml(x.label) + '</span><span class="pc-n">' + x.n + " mov." + '</span></div>' +
@@ -2748,26 +2825,28 @@
 
                 var html = righe.map(function (x) {
                     if (!x.n) {
-                        return '<tr class="zero"><td>' + escapeHtml(x.label) + '</td><td class="num">0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>';
+                        return '<tr class="zero"><td>' + escapeHtml(x.label) + '</td><td class="num">0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>';
                     }
-                    var saldo = x.e - x.s - x.r;
+                    var saldo = x.e - x.s;
                     return '<tr>' +
                         '<td>' + escapeHtml(x.label) + '</td>' +
                         '<td class="num" style="color:var(--muted)">' + x.n + '</td>' +
                         '<td class="num pos">' + fmt(x.e) + '</td>' +
                         '<td class="num neg">' + fmt(x.s) + '</td>' +
                         '<td class="num sav">' + fmt(x.r) + '</td>' +
+                        '<td class="num inv">' + fmt(x.i) + '</td>' +
                         '<td class="num ' + (saldo >= 0 ? 'pos' : 'neg') + '">' + fmt(saldo) + '</td>' +
                         '<td class="num" style="color:var(--muted)">' + (tot.s > 0 ? fmtPerc((x.s / tot.s) * 100) : "—") + '</td>' +
                         '</tr>';
                 }).join("");
-                var saldoTot = tot.e - tot.s - tot.r;
+                var saldoTot = tot.e - tot.s;
                 html += '<tr class="tot-row">' +
                     '<td>TOT ' + periodo + '</td>' +
                     '<td class="num">' + tot.n + '</td>' +
                     '<td class="num pos">' + fmt(tot.e) + '</td>' +
                     '<td class="num neg">' + fmt(tot.s) + '</td>' +
                     '<td class="num sav">' + fmt(tot.r) + '</td>' +
+                    '<td class="num inv">' + fmt(tot.i) + '</td>' +
                     '<td class="num ' + (saldoTot >= 0 ? 'pos' : 'neg') + '">' + fmt(saldoTot) + '</td>' +
                     '<td class="num" style="color:var(--muted)">' + (tot.s > 0 ? "100%" : "—") + '</td>' +
                     '</tr>';
@@ -2777,9 +2856,9 @@
             function esportaPagamenti() {
                 var lista = movimentiPeriodoPagamenti();
                 if (!lista.length) return mostraToast("Nessun movimento nel periodo selezionato", true);
-                var righe = [["Metodo pagamento", "Movimenti", "Entrate", "Spese", "Risparmi", "Saldo"]];
+                var righe = [["Metodo pagamento", "Movimenti", "Entrate", "Spese", "Risparmi", "Investimenti", "Saldo"]];
                 calcolaPagamenti(lista).forEach(function (x) {
-                    righe.push([x.valore || "Non indicato", x.n, x.e.toFixed(2), x.s.toFixed(2), x.r.toFixed(2), (x.e - x.s - x.r).toFixed(2)]);
+                    righe.push([x.valore || "Non indicato", x.n, x.e.toFixed(2), x.s.toFixed(2), x.r.toFixed(2), x.i.toFixed(2), (x.e - x.s).toFixed(2)]);
                 });
                 var suffisso = periodoPagamenti ? annoCorrente + "_" + periodoPagamenti : String(annoCorrente);
                 scaricaCSV(righe, "pagamenti_" + suffisso + ".csv");
@@ -2798,20 +2877,15 @@
                 var anni = Object.keys(anniConDati).map(Number).sort(function (a, b) { return a - b; });
 
                 if (!anni.length) {
-                    body.innerHTML = '<tr><td colspan="7" class="empty">Nessun dato disponibile</td></tr>';
+                    body.innerHTML = '<tr><td colspan="8" class="empty">Nessun dato disponibile</td></tr>';
                     return;
                 }
 
                 var cumulato = 0;
                 body.innerHTML = anni.map(function (a) {
-                    var lista = movimentiAnno(a);
-                    var e = 0, s = 0, r = 0;
-                    lista.forEach(function (m) {
-                        if (m.tipo === "entrata") e += m.importo;
-                        else if (m.tipo === "spesa") s += m.importo;
-                        else r += m.importo;
-                    });
-                    var saldo = e - s - r;
+                    var t = totaliDi(movimentiAnno(a));
+                    var e = t.e, s = t.s, r = t.r;
+                    var saldo = e - s;
                     cumulato += saldo;
                     var perc = e > 0 ? (r / e) * 100 : 0;
                     var ev = (a === annoCorrente) ? ' class="curr"' : '';
@@ -2820,6 +2894,7 @@
                         '<td class="num pos">' + fmt(e) + '</td>' +
                         '<td class="num neg">' + fmt(s) + '</td>' +
                         '<td class="num sav">' + fmt(r) + '</td>' +
+                        '<td class="num inv">' + fmt(t.i) + '</td>' +
                         '<td class="num ' + (saldo >= 0 ? 'pos' : 'neg') + '">' + fmt(saldo) + '</td>' +
                         '<td class="num" style="color:var(--muted)">' + (e > 0 ? fmtPerc(perc) : "—") + '</td>' +
                         '<td class="num ' + (cumulato >= 0 ? 'pos' : 'neg') + '">' + fmt(cumulato) + '</td>' +
@@ -2830,15 +2905,16 @@
             // ===== Grafici (SVG) =====
             var PALETTE = ["#2f72c4", "#e0703a", "#13a386", "#d99a0a", "#d9709c", "#1f8a2e", "#6a4ce2", "#d84444"];
             var COLORE_ALTRO = "#9a9786";
-            var COLORI_TIPO = { entrata: "#1a8050", spesa: "#e0803e", risparmio: "#4b6fc6", saldo: "#2f72c4" };
+            var COLORI_TIPO = { entrata: "#1a8050", spesa: "#e0803e", risparmio: "#4b6fc6", investimento: "#b08a2e", saldo: "#2f72c4" };
             var C_TESTO = "#2f3529", C_TESTO2 = "#5e6355", C_MUTED = "#9a9786", C_GRIGLIA = "#e3d9c6", C_SUPERFICIE = "#fbf8f2";
             var FONT_SVG = "Inter, -apple-system, 'Segoe UI', sans-serif";
 
             function totaliDi(lista) {
-                var t = { e: 0, s: 0, r: 0 };
+                var t = { e: 0, s: 0, r: 0, i: 0 };
                 lista.forEach(function (m) {
                     if (m.tipo === "entrata") t.e += m.importo;
                     else if (m.tipo === "spesa") t.s += m.importo;
+                    else if (m.tipo === "investimento") t.i += m.importo;
                     else t.r += m.importo;
                 });
                 return t;
@@ -2847,7 +2923,8 @@
                 var tot = 0;
                 tuttiMovimenti.forEach(function (m) {
                     if (!m.data || parseInt(m.data.slice(0, 4), 10) >= anno) return;
-                    tot += m.tipo === "entrata" ? m.importo : -m.importo;
+                    if (m.tipo === "entrata") tot += m.importo;
+                    else if (m.tipo === "spesa") tot -= m.importo;
                 });
                 return tot;
             }
@@ -2879,8 +2956,9 @@
 
             // Costruisce i dati di un report: { etichette, serie: [{ nome, colore, valori, colori? }] }
             var NOMI_FONTE = {
-                mensile: "Entrate, spese e risparmi per mese", saldo_mensile: "Saldo mensile", saldo_progressivo: "Saldo progressivo",
+                mensile: "Entrate, spese, risparmi e investimenti per mese", saldo_mensile: "Saldo mensile", saldo_progressivo: "Saldo progressivo",
                 cat_spesa: "Spese per categoria", cat_entrata: "Entrate per categoria", cat_risparmio: "Risparmi per categoria",
+                cat_investimento: "Investimenti per tipologia",
                 pagamenti: "Spese per metodo di pagamento", anni: "Confronto tra anni"
             };
             var NOMI_TIPO_GRAFICO = { barre: "Barre verticali", orizzontali: "Barre orizzontali", linee: "Linee", torta: "Ciambella" };
@@ -2896,12 +2974,13 @@
                         return { etichette: MESI.slice(), serie: [
                             { nome: "Entrate", colore: COLORI_TIPO.entrata, valori: mesi.map(function (m) { return m.e; }) },
                             { nome: "Spese", colore: COLORI_TIPO.spesa, valori: mesi.map(function (m) { return m.s; }) },
-                            { nome: "Risparmi", colore: COLORI_TIPO.risparmio, valori: mesi.map(function (m) { return m.r; }) }
+                            { nome: "Risparmi", colore: COLORI_TIPO.risparmio, valori: mesi.map(function (m) { return m.r; }) },
+                            { nome: "Investimenti", colore: COLORI_TIPO.investimento, valori: mesi.map(function (m) { return m.i; }) }
                         ] };
                     }
                     var acc = cfg.fonte === "saldo_progressivo" ? riportoAl(anno) : 0;
                     var valori = mesi.map(function (m) {
-                        var v = m.e - m.s - m.r;
+                        var v = m.e - m.s;
                         if (cfg.fonte === "saldo_progressivo") { acc += v; return acc; }
                         return v;
                     });
@@ -2913,7 +2992,8 @@
                     return { etichette: anni.map(String), serie: [
                         { nome: "Entrate", colore: COLORI_TIPO.entrata, valori: tot.map(function (t) { return t.e; }) },
                         { nome: "Spese", colore: COLORI_TIPO.spesa, valori: tot.map(function (t) { return t.s; }) },
-                        { nome: "Risparmi", colore: COLORI_TIPO.risparmio, valori: tot.map(function (t) { return t.r; }) }
+                        { nome: "Risparmi", colore: COLORI_TIPO.risparmio, valori: tot.map(function (t) { return t.r; }) },
+                        { nome: "Investimenti", colore: COLORI_TIPO.investimento, valori: tot.map(function (t) { return t.i; }) }
                     ] };
                 }
                 // Categorie o metodi di pagamento: una voce per elemento, colore legato all'elemento (non al rango)
@@ -3281,14 +3361,19 @@
                 }).join("");
             }
             function renderSaldi() {
-                var t = totaliDi(movimentiAnno(annoCorrente)), saldo = t.e - t.s - t.r, riporto = riportoAl(annoCorrente);
-                var risp = 0;
-                tuttiMovimenti.forEach(function (m) { if (m.tipo === "risparmio" && m.data && parseInt(m.data.slice(0, 4), 10) <= annoCorrente) risp += m.importo; });
+                var t = totaliDi(movimentiAnno(annoCorrente)), saldo = t.e - t.s, riporto = riportoAl(annoCorrente);
+                var risp = 0, inv = 0;
+                tuttiMovimenti.forEach(function (m) {
+                    if (!m.data || parseInt(m.data.slice(0, 4), 10) > annoCorrente) return;
+                    if (m.tipo === "risparmio") risp += m.importo;
+                    else if (m.tipo === "investimento") inv += m.importo;
+                });
                 function imposta(id, v) { var el = document.getElementById(id); el.textContent = fmt(v); el.className = "val " + (v >= 0 ? "pos" : "neg"); }
                 imposta("saldoAnno", saldo);
                 imposta("saldoRiporto", riporto);
                 imposta("saldoComplessivo", riporto + saldo);
                 document.getElementById("risparmiAccumulati").textContent = fmt(risp);
+                document.getElementById("investimentiAccumulati").textContent = fmt(inv);
                 disegna(document.getElementById("graficoSaldo"), { fonte: "saldo_progressivo", tipo: "linee" });
             }
             function renderGraficiPagine() {
@@ -3408,6 +3493,10 @@
                 salvaModificaMovimento();
             });
             document.getElementById("movDlgAnnulla").addEventListener("click", chiudiModificaMovimento);
+            document.getElementById("movDlgTipo").addEventListener("change", function () {
+                var cat = document.getElementById("movDlgCategoria").value;
+                aggiornaCategorieDialog(movInModifica && tipoNorm(movInModifica.tipo) === document.getElementById("movDlgTipo").value ? movInModifica.categoria : cat);
+            });
             document.getElementById("movDialog").addEventListener("close", function () { movInModifica = null; });
             document.getElementById("btnExport").addEventListener("click", esportaAnnoCorrente);
             document.getElementById("btnExportTutti").addEventListener("click", esportaTutti);

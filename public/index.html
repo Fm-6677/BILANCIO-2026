@@ -706,6 +706,7 @@
             gap: 12px;
             margin-bottom: 14px;
         }
+        #filtriInv { grid-template-columns: 2fr repeat(3, 1fr) }
         .filtri .field { min-width: 0; gap: 6px }
         .filtri input,
         .filtri select { padding: 10px 12px; font-size: 14px }
@@ -725,14 +726,15 @@
         .filtri-info button[hidden] { display: none }
 
         /* ============ TOTALI MOVIMENTI ============ */
-        #tabMov tfoot td {
+        #tabMov tfoot td, #tabInv tfoot td {
             background: var(--surface-2);
             border-bottom: none;
             padding-top: 10px;
             padding-bottom: 10px;
         }
         #tabMov tfoot tr:first-child td { border-top: 2px solid var(--border) }
-        #tabMov tfoot td.tot-label {
+        #tabInv tfoot tr:first-child td { border-top: 2px solid var(--border) }
+        #tabMov tfoot td.tot-label, #tabInv tfoot td.tot-label {
             text-align: right;
             color: var(--muted);
             font-size: .62rem;
@@ -740,16 +742,18 @@
             letter-spacing: .16em;
             font-weight: 500;
         }
-        #tabMov tfoot td.tot-label small {
+        #tabMov tfoot td.tot-label small, #tabInv tfoot td.tot-label small {
             text-transform: none;
             letter-spacing: 0;
             font-size: .72rem;
             margin-left: 6px;
         }
         #tabMov tfoot tr.tot-saldo td { border-top: 1px solid var(--border) }
+        #tabInv tfoot tr.tot-saldo td { border-top: 1px solid var(--border) }
         #tabMov tfoot tr.tot-saldo td.num { font-weight: 600 }
+        #tabInv tfoot tr.tot-saldo td.num { font-weight: 600 }
         @media(max-width:900px) {
-            .filtri { grid-template-columns: repeat(2, 1fr) }
+            .filtri, #filtriInv { grid-template-columns: repeat(2, 1fr) }
             .filtri .field.cerca { grid-column: 1 / -1 }
         }
 
@@ -1116,8 +1120,10 @@
 
             /* Movimenti: ogni riga diventa una scheda compatta */
             #tabMov thead { display: none }
+            #tabInv thead { display: none }
             #tabMov, #tabMov tbody, #tabMov tfoot { display: block; width: 100% }
-            #tabMov tbody tr {
+            #tabInv, #tabInv tbody, #tabInv tfoot { display: block; width: 100% }
+            #tabMov tbody tr, #tabInv tbody tr {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
@@ -1126,28 +1132,47 @@
                 border-bottom: 1px solid var(--border);
             }
             #tabMov tbody tr:last-child { border-bottom: none }
+            #tabInv tbody tr:last-child { border-bottom: none }
             #tabMov tbody td { border: none; padding: 0; font-size: .82rem }
+            #tabInv tbody td { border: none; padding: 0; font-size: .82rem }
             #tabMov td.c-cat { order: 1; flex: 1 1 0; min-width: 0; color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+            #tabInv td.c-cat { order: 1; flex: 1 1 0; min-width: 0; color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
             #tabMov td.num { order: 2; font-size: .95rem }
+            #tabInv td.num { order: 2; font-size: .95rem }
             #tabMov td.c-data { order: 3; color: var(--muted); font-size: .75rem }
+            #tabInv td.c-data { order: 3; color: var(--muted); font-size: .75rem }
             #tabMov td.c-tipo { order: 4; font-size: .75rem }
+            #tabInv td.c-tipo { order: 4; font-size: .75rem }
             #tabMov td.c-pag { order: 5 }
+            #tabInv td.c-pag { order: 5 }
             #tabMov td.mov-actions { order: 6; margin-left: auto }
+            #tabInv td.mov-actions { order: 6; margin-left: auto }
             #tabMov td.desc { order: 7; flex: 1 1 100%; max-width: none; white-space: normal; font-size: .78rem }
+            #tabInv td.desc { order: 7; flex: 1 1 100%; max-width: none; white-space: normal; font-size: .78rem }
             #tabMov td.desc-empty { display: none }
+            #tabInv td.desc-empty { display: none }
             #tabMov tbody td.empty { flex: 1 1 100%; padding: 32px 10px }
+            #tabInv td.c-stato { order: 4 }
+            #tabInv td.c-fine { order: 8; flex: 1 1 100%; color: var(--muted); font-size: .75rem }
+            #tabInv tbody td.empty { flex: 1 1 100%; padding: 32px 10px }
             #tabMov tfoot tr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; background: var(--surface-2) }
+            #tabInv tfoot tr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; background: var(--surface-2) }
             #tabMov tfoot td { padding: 10px 14px; border-top: none }
+            #tabInv tfoot td { padding: 10px 14px; border-top: none }
             #tabMov tfoot tr:first-child { border-top: 2px solid var(--border) }
+            #tabInv tfoot tr:first-child { border-top: 2px solid var(--border) }
             #tabMov tfoot tr.tot-saldo { border-top: 1px solid var(--border) }
+            #tabInv tfoot tr.tot-saldo { border-top: 1px solid var(--border) }
             #tabMov tfoot td.tot-label { text-align: left }
+            #tabInv tfoot td.tot-label { text-align: left }
             #tabMov tfoot td:empty { display: none }
+            #tabInv tfoot td:empty { display: none }
 
             table.report { min-width: 480px }
         }
 
         @media (max-width: 420px) {
-            .filtri { grid-template-columns: 1fr }
+            .filtri, #filtriInv { grid-template-columns: 1fr }
             .brand { gap: 12px }
             .brand-mark { width: 42px; height: 42px }
             .pay-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
@@ -1320,6 +1345,7 @@
             <a href="#riepilogo" data-page="riepilogo"><span class="m-ico">📊</span><span>Riepilogo</span></a>
             <a href="#categorie" data-page="categorie"><span class="m-ico">🗂</span><span>Categorie</span></a>
             <a href="#movimenti" data-page="movimenti"><span class="m-ico">📋</span><span>Movimenti</span></a>
+            <a href="#investimenti" data-page="investimenti"><span class="m-ico">💼</span><span>Investimenti</span></a>
             <a href="#saldi" data-page="saldi"><span class="m-ico">⚖️</span><span>Saldi</span></a>
             <a href="#pagamenti" data-page="pagamenti"><span class="m-ico">💳</span><span>Pagamenti</span></a>
             <a href="#report" data-page="report"><span class="m-ico">📈</span><span>Report</span></a>
@@ -1537,6 +1563,73 @@
                     </thead>
                     <tbody id="bodyMov"></tbody>
                     <tfoot id="footMov"></tfoot>
+                </table>
+            </div>
+        </div>
+        </section>
+
+        <section class="page" id="pagina-investimenti" data-page="investimenti">
+        <div class="card">
+            <div class="card-head">
+                <h2><span class="ico">💼</span> Investimenti <span class="badge-year">Tutti gli anni</span></h2>
+            </div>
+            <div class="summary">
+                <div class="stat i">
+                    <div class="lbl">Totale investito</div>
+                    <div class="val inv" id="pInvTotale">€ 0,00</div>
+                </div>
+                <div class="stat g">
+                    <div class="lbl">In portafoglio</div>
+                    <div class="val inv" id="pInvAttivo">€ 0,00</div>
+                </div>
+                <div class="stat b">
+                    <div class="lbl">Investimenti attivi</div>
+                    <div class="val" id="pInvNumAttivi">0</div>
+                </div>
+                <div class="stat y">
+                    <div class="lbl">Scaduti o venduti</div>
+                    <div class="val" id="pInvNumChiusi">0</div>
+                </div>
+            </div>
+            <div class="filtri" id="filtriInv">
+                <div class="field cerca">
+                    <label for="invFiltroTesto">Cerca</label>
+                    <input type="search" id="invFiltroTesto" placeholder="Descrizione, categoria..." autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="invFiltroStato">Stato</label>
+                    <select id="invFiltroStato">
+                        <option value="">Tutti</option>
+                        <option value="attivi">In portafoglio</option>
+                        <option value="chiusi">Scaduti o venduti</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="invFiltroCategoria">Categoria</label>
+                    <select id="invFiltroCategoria"><option value="">Tutte</option></select>
+                </div>
+                <div class="field">
+                    <label for="invFiltroAnno">Anno di acquisto</label>
+                    <select id="invFiltroAnno"><option value="">Tutti</option></select>
+                </div>
+            </div>
+            <div class="filtri-info" id="invFiltriInfo"></div>
+            <div class="table-wrap">
+                <table id="tabInv">
+                    <thead>
+                        <tr>
+                            <th>Acquisto</th>
+                            <th>Categoria</th>
+                            <th>Descrizione</th>
+                            <th>Pagamento</th>
+                            <th style="text-align:right">Importo</th>
+                            <th>Scadenza / vendita</th>
+                            <th>Stato</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="bodyInv"></tbody>
+                    <tfoot id="footInv"></tfoot>
                 </table>
             </div>
         </div>
@@ -2819,6 +2912,7 @@
             function render() {
                 aggiornaSelettoreAnni();
                 renderTabella();
+                renderPaginaInvestimenti();
                 renderRiepilogo();
                 renderCategorie();
                 renderGrafico();
@@ -2840,6 +2934,23 @@
 
             function normalizza(v) {
                 return String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            }
+
+            // Portafoglio investimenti: data di riferimento dell'anno (oggi per l'anno in corso,
+            // 31/12 per gli anni passati, 01/01 per gli anni futuri)
+            function dataRiferimentoPortafoglio(anno) {
+                var oggi = oggiISO(), ini = anno + "-01-01", fin = anno + "-12-31";
+                return oggi < ini ? ini : oggi > fin ? fin : oggi;
+            }
+            // Investimenti acquistati entro la data di riferimento e non ancora scaduti o venduti
+            // (inclusi quelli acquistati negli anni precedenti)
+            function investimentiAttiviAnno(anno) {
+                var rif = dataRiferimentoPortafoglio(anno);
+                return tuttiMovimenti.filter(function (m) {
+                    if (isGiro(m) || m.tipo !== "investimento" || !m.data) return false;
+                    if (m.data > anno + "-12-31") return false;
+                    return !haFine(m) || m.dataFine > rif;
+                });
             }
 
             function passaFiltri(m) {
@@ -2916,7 +3027,7 @@
 
             function renderInfoFiltri(filtrati, totale) {
                 var info = document.getElementById("filtriInfo");
-                if (!totale) { info.innerHTML = ""; return; }
+                if (!totale && filtri.tipo !== "investimento") { info.innerHTML = ""; return; }
                 var e = 0, s = 0, r = 0, inv = 0;
                 filtrati.forEach(function (m) {
                     if (isGiro(m)) return;
@@ -2928,6 +3039,10 @@
                 var conteggio = filtriAttivi()
                     ? filtrati.length + " di " + totale + " movimenti"
                     : totale + (totale === 1 ? " movimento" : " movimenti");
+                if (filtri.tipo === "investimento") {
+                    conteggio = filtrati.length + (filtrati.length === 1 ? " investimento attivo" : " investimenti attivi") +
+                        " al " + fmtData(dataRiferimentoPortafoglio(annoCorrente)) + " (titoli, azioni e assicurazioni non scaduti, anche di anni precedenti)";
+                }
                 var tot = [];
                 if (e) tot.push('<span>Entrate <b class="pos">' + fmt(e) + '</b></span>');
                 if (s) tot.push('<span>Spese <b class="neg">' + fmt(s) + '</b></span>');
@@ -3010,14 +3125,17 @@
 
             function renderTabella() {
                 var body = document.getElementById("bodyMov");
-                var normaliAnno = movimentiAnno(annoCorrente);
+                var portafoglio = filtri.tipo === "investimento";
+                var normaliAnno = portafoglio ? investimentiAttiviAnno(annoCorrente) : movimentiAnno(annoCorrente);
                 aggiornaOpzioniFiltri(normaliAnno);
-                var tuttiAnno = normaliAnno.concat(girofondiAnno(annoCorrente));
+                var tuttiAnno = portafoglio ? normaliAnno : normaliAnno.concat(girofondiAnno(annoCorrente));
                 var ord = tuttiAnno.filter(passaFiltri).sort(function (a, b) { return b.data.localeCompare(a.data); });
                 renderInfoFiltri(ord, tuttiAnno.length);
                 renderTotaliTabella(ord);
                 if (!tuttiAnno.length) {
-                    body.innerHTML = '<tr><td colspan="7" class="empty">Nessun movimento nel ' + annoCorrente + '</td></tr>';
+                    body.innerHTML = '<tr><td colspan="7" class="empty">' + (portafoglio
+                        ? "Nessun titolo, azione o assicurazione attiva al " + fmtData(dataRiferimentoPortafoglio(annoCorrente))
+                        : "Nessun movimento nel " + annoCorrente) + '</td></tr>';
                     return;
                 }
                 if (!ord.length) {
@@ -3067,6 +3185,88 @@
                     btn.addEventListener('click', function () {
                         apriModificaMovimento(parseFloat(btn.getAttribute('data-id')));
                     });
+                });
+            }
+
+            // ===== Pagina Investimenti: tutti gli investimenti di tutti gli anni =====
+            var filtriInv = { testo: "", stato: "", categoria: "", anno: "" };
+            function renderPaginaInvestimenti() {
+                var lista = tuttiInvestimenti();
+                var tot = 0, attivo = 0, nAttivi = 0, nChiusi = 0;
+                lista.forEach(function (m) {
+                    tot += m.importo;
+                    if (statoFine(m).chiuso) nChiusi++; else { nAttivi++; attivo += m.importo; }
+                });
+                document.getElementById("pInvTotale").textContent = fmt(tot);
+                document.getElementById("pInvAttivo").textContent = fmt(attivo);
+                document.getElementById("pInvNumAttivi").textContent = nAttivi;
+                document.getElementById("pInvNumChiusi").textContent = nChiusi;
+
+                // Opzioni filtri: categorie definite + usate, anni con acquisti
+                var nomi = categorieDi("investimento").map(function (c) { return { value: c.value, label: c.label }; });
+                lista.forEach(function (m) {
+                    if (!nomi.some(function (n) { return n.value === m.categoria; })) nomi.push({ value: m.categoria, label: escapeHtml(m.categoria) });
+                });
+                filtriInv.categoria = impostaOpzioni(document.getElementById("invFiltroCategoria"),
+                    '<option value="">Tutte</option>' + nomi.map(function (n) {
+                        return '<option value="' + escapeHtml(n.value) + '">' + n.label + '</option>';
+                    }).join(""), filtriInv.categoria);
+                var anni = {};
+                lista.forEach(function (m) { var y = m.data.slice(0, 4); anni[y] = (anni[y] || 0) + 1; });
+                filtriInv.anno = impostaOpzioni(document.getElementById("invFiltroAnno"),
+                    '<option value="">Tutti</option>' + Object.keys(anni).sort().reverse().map(function (y) {
+                        return '<option value="' + y + '">' + y + ' (' + anni[y] + ')</option>';
+                    }).join(""), filtriInv.anno);
+
+                var filtrati = lista.filter(function (m) {
+                    var chiuso = statoFine(m).chiuso;
+                    if (filtriInv.stato === "attivi" && chiuso) return false;
+                    if (filtriInv.stato === "chiusi" && !chiuso) return false;
+                    if (filtriInv.categoria && m.categoria !== filtriInv.categoria) return false;
+                    if (filtriInv.anno && m.data.slice(0, 4) !== filtriInv.anno) return false;
+                    if (filtriInv.testo) {
+                        var q = normalizza(filtriInv.testo);
+                        if (normalizza([m.descrizione, m.categoria, m.pagamento, fmt(m.importo)].join(" ")).indexOf(q) === -1) return false;
+                    }
+                    return true;
+                }).sort(function (a, b) { return b.data.localeCompare(a.data); });
+
+                var attiviFiltri = !!(filtriInv.testo || filtriInv.stato || filtriInv.categoria || filtriInv.anno);
+                var totF = filtrati.reduce(function (t, m) { return t + m.importo; }, 0);
+                document.getElementById("invFiltriInfo").innerHTML = lista.length
+                    ? '<span>' + (attiviFiltri ? filtrati.length + " di " + lista.length : lista.length) + (lista.length === 1 && !attiviFiltri ? " investimento" : " investimenti") + '</span>' +
+                      '<span class="tot"><span>Totale <b class="inv">' + fmt(totF) + '</b></span></span><span class="spacer"></span>' +
+                      '<button type="button" class="btn-ghost btn-sm" id="btnResetFiltriInv"' + (attiviFiltri ? "" : " hidden") + '>✕ Azzera filtri</button>'
+                    : "";
+
+                var body = document.getElementById("bodyInv"), foot = document.getElementById("footInv");
+                if (!lista.length) { body.innerHTML = '<tr><td colspan="8" class="empty">Nessun investimento registrato</td></tr>'; foot.innerHTML = ""; return; }
+                if (!filtrati.length) { body.innerHTML = '<tr><td colspan="8" class="empty">Nessun investimento corrisponde ai filtri</td></tr>'; foot.innerHTML = ""; return; }
+                body.innerHTML = filtrati.map(function (m) {
+                    var st = statoFine(m), ico = iconaCategoria(m.tipo, m.categoria);
+                    var fine = haFine(m) ? (m.tipoFine === "vendita" ? "💰 Vendita " : "⏳ Scadenza ") + fmtData(m.dataFine) : "—";
+                    return '<tr>' +
+                        '<td class="c-data">' + fmtData(m.data) + '</td>' +
+                        '<td class="c-cat">' + escapeHtml((ico ? ico + " " : "") + m.categoria) + badgePolizza(m) + '</td>' +
+                        (m.descrizione
+                            ? '<td class="desc" title="' + escapeHtml(m.descrizione) + '">' + escapeHtml(m.descrizione) + '</td>'
+                            : '<td class="desc desc-empty">—</td>') +
+                        '<td class="c-pag"><span class="pay-badge">' + escapeHtml(m.pagamento || "—") + '</span></td>' +
+                        '<td class="num inv">' + fmt(m.importo) + '</td>' +
+                        '<td class="c-fine">' + fine + '</td>' +
+                        '<td class="c-stato"><span class="fine-badge' + (st.chiuso ? " chiuso" : "") + '" style="margin-left:0">' + escapeHtml(st.testo) + '</span></td>' +
+                        '<td class="mov-actions">' +
+                        '<button class="btn-del btn-edit-mov" data-id="' + m.id + '" title="Modifica investimento" aria-label="Modifica investimento">✎</button>' +
+                        '<button class="btn-del btn-del-mov" data-id="' + m.id + '" title="Elimina investimento" aria-label="Elimina investimento">✕</button>' +
+                        '</td></tr>';
+                }).join("");
+                foot.innerHTML = '<tr class="tot-saldo"><td class="tot-label" colspan="4">' + (attiviFiltri ? "Totale filtrato" : "Totale investimenti") +
+                    '<small>(' + filtrati.length + ')</small></td><td class="num inv">' + fmt(totF) + '</td><td colspan="3"></td></tr>';
+                body.querySelectorAll('.btn-del-mov').forEach(function (btn) {
+                    btn.addEventListener('click', function () { elimina(parseFloat(btn.getAttribute('data-id'))); });
+                });
+                body.querySelectorAll('.btn-edit-mov').forEach(function (btn) {
+                    btn.addEventListener('click', function () { apriModificaMovimento(parseFloat(btn.getAttribute('data-id'))); });
                 });
             }
 
@@ -4005,7 +4205,7 @@
                 renderReportSalvati();
             }
 
-            var PAGINE = { riepilogo: "Riepilogo", categorie: "Categorie", movimenti: "Movimenti", saldi: "Saldi", pagamenti: "Metodi di pagamento", report: "Report" };
+            var PAGINE = { riepilogo: "Riepilogo", categorie: "Categorie", movimenti: "Movimenti", investimenti: "Investimenti", saldi: "Saldi", pagamenti: "Metodi di pagamento", report: "Report" };
             function mostraPagina() {
                 var nome = (location.hash || "").replace(/^#\/?/, "");
                 if (!PAGINE[nome]) nome = "riepilogo";
@@ -4167,6 +4367,23 @@
                     filtri[nome.toLowerCase()] = ev.target.value;
                     renderTabella();
                 });
+            });
+            document.getElementById("invFiltroTesto").addEventListener("input", function (ev) {
+                filtriInv.testo = ev.target.value.trim();
+                renderPaginaInvestimenti();
+            });
+            ["Stato", "Categoria", "Anno"].forEach(function (nome) {
+                document.getElementById("invFiltro" + nome).addEventListener("change", function (ev) {
+                    filtriInv[nome.toLowerCase()] = ev.target.value;
+                    renderPaginaInvestimenti();
+                });
+            });
+            document.getElementById("invFiltriInfo").addEventListener("click", function (ev) {
+                if (!ev.target.closest("#btnResetFiltriInv")) return;
+                filtriInv = { testo: "", stato: "", categoria: "", anno: "" };
+                document.getElementById("invFiltroTesto").value = "";
+                document.getElementById("invFiltroStato").value = "";
+                renderPaginaInvestimenti();
             });
             document.getElementById("filtriInfo").addEventListener("click", function (ev) {
                 if (ev.target.closest("#btnResetFiltri")) azzeraFiltri();

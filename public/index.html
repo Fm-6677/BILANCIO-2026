@@ -590,6 +590,19 @@
             font-size: 1.1rem
         }
 
+        .fine-badge {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: .66rem;
+            white-space: nowrap;
+            border: 1px solid var(--gold-2);
+            color: var(--gold-2);
+        }
+        .fine-badge.chiuso { border-color: var(--border-strong); color: var(--muted); }
+        .campi-fine[hidden] { display: none !important; }
+
         .pay-badge {
             display: inline-block;
             background: transparent;
@@ -1379,6 +1392,20 @@
                     </select>
                 </div>
             </div>
+            <div class="row campi-fine" id="rigaFine" style="margin-top:12px" hidden>
+                <div class="field">
+                    <label for="tipoFine">Scadenza o vendita · opzionale</label>
+                    <select id="tipoFine">
+                        <option value="">— Nessuna —</option>
+                        <option value="scadenza">⏳ Data di scadenza</option>
+                        <option value="vendita">💰 Data di vendita</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="dataFine">Data scadenza / vendita</label>
+                    <input type="date" id="dataFine" disabled>
+                </div>
+            </div>
             <div class="row" style="margin-top:12px">
                 <div class="field">
                     <label for="pagamento">Metodo di pagamento</label>
@@ -1722,6 +1749,44 @@
             <div class="chart-box" id="graficoInvTipologia"></div>
         </div>
 
+        <div class="card">
+            <div class="card-head">
+                <h2><span class="ico">⏳</span> Scadenze e vendite dei titoli <span class="badge-year">Tutti gli anni</span></h2>
+            </div>
+            <div class="summary">
+                <div class="stat i">
+                    <div class="lbl">Titoli in portafoglio</div>
+                    <div class="val" id="invAttivi">0</div>
+                </div>
+                <div class="stat y">
+                    <div class="lbl">Prossima scadenza</div>
+                    <div class="val" id="invProssima">—</div>
+                </div>
+                <div class="stat b">
+                    <div class="lbl">Titoli scaduti</div>
+                    <div class="val" id="invScaduti">0</div>
+                </div>
+                <div class="stat g">
+                    <div class="lbl">Titoli venduti</div>
+                    <div class="val" id="invVenduti">0</div>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="report">
+                    <thead>
+                        <tr>
+                            <th>Titolo</th>
+                            <th>Acquisto</th>
+                            <th style="text-align:right">Importo</th>
+                            <th>Scadenza / vendita</th>
+                            <th>Stato</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bodyScadenze"></tbody>
+                </table>
+            </div>
+        </div>
+
         <div class="card half">
             <div class="card-head">
                 <h2><span class="ico">📈</span> Entrate, spese, risparmi e investimenti per mese <span class="badge-year" id="annoGrafico"></span></h2>
@@ -1838,6 +1903,18 @@
                 <div class="field">
                     <label for="movDlgData">Data</label>
                     <input type="date" id="movDlgData" min="2026-01-01" max="2046-12-31" required>
+                </div>
+                <div class="field campi-fine" id="movDlgCampiFine" hidden>
+                    <label for="movDlgTipoFine">Scadenza o vendita · opzionale</label>
+                    <select id="movDlgTipoFine">
+                        <option value="">— Nessuna —</option>
+                        <option value="scadenza">⏳ Data di scadenza</option>
+                        <option value="vendita">💰 Data di vendita</option>
+                    </select>
+                </div>
+                <div class="field campi-fine" id="movDlgCampiFineData" hidden>
+                    <label for="movDlgDataFine">Data scadenza / vendita</label>
+                    <input type="date" id="movDlgDataFine" disabled>
                 </div>
                 <div class="field">
                     <label for="movDlgImporto">Importo</label>
@@ -2587,14 +2664,21 @@
                 if (!categoria) { return mostraToast("Seleziona una categoria", true); }
                 if (!pagamento) { return mostraToast("Seleziona un metodo di pagamento", true); }
                 if (!importo || importo <= 0) { return mostraToast("Importo non valido", true); }
+                var fine = tipo === "investimento" ? leggiFine("tipoFine", "dataFine", data) : { ok: true, tipoFine: "" };
+                if (!fine.ok) { return mostraToast(fine.msg, true); }
 
-                tuttiMovimenti.push({
+                var nuovo = {
                     id: Date.now() + Math.random(),
                     tipo: tipo, data: data, categoria: categoria,
                     pagamento: pagamento, descrizione: descrizione, importo: importo
-                });
+                };
+                applicaFine(nuovo, fine);
+                tuttiMovimenti.push(nuovo);
                 salva();
                 document.getElementById("descrizione").value = "";
+                document.getElementById("tipoFine").value = "";
+                document.getElementById("dataFine").value = "";
+                aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine");
                 document.getElementById("importo").value = "";
                 render();
                 mostraToast(annoData !== annoCorrente ? "Investimento aggiunto nel " + annoData + " ✓" : "Movimento aggiunto ✓");
@@ -2620,10 +2704,13 @@
                 document.getElementById("movDlgData").min = annoMinimoPer(tipoNorm(m.tipo)) + "-01-01";
                 document.getElementById("movDlgImporto").value = m.importo;
                 document.getElementById("movDlgDescrizione").value = m.descrizione || "";
+                document.getElementById("movDlgTipoFine").value = haFine(m) ? m.tipoFine : "";
+                document.getElementById("movDlgDataFine").value = haFine(m) ? m.dataFine : "";
                 var selTipo = document.getElementById("movDlgTipo");
                 selTipo.innerHTML = document.getElementById("tipo").innerHTML;
                 selTipo.value = tipoNorm(m.tipo);
                 aggiornaCategorieDialog(m.categoria);
+                aggiornaCampiFine("movDlgTipo", ["movDlgCampiFine", "movDlgCampiFineData"], "movDlgTipoFine", "movDlgDataFine");
                 var selPag = document.getElementById("movDlgPagamento");
                 selPag.innerHTML = document.getElementById("pagamento").innerHTML;
                 if (m.pagamento && !Array.prototype.some.call(selPag.options, function (o) { return o.value === m.pagamento; })) {
@@ -2673,12 +2760,15 @@
                 }
                 if (!importo || importo <= 0 || !isFinite(importo)) { return mostraToast("Importo non valido", true); }
                 if (!pagamento) { return mostraToast("Seleziona un metodo di pagamento", true); }
+                var fine = tipo === "investimento" ? leggiFine("movDlgTipoFine", "movDlgDataFine", data) : { ok: true, tipoFine: "" };
+                if (!fine.ok) { return mostraToast(fine.msg, true); }
                 m.data = data;
                 m.tipo = tipo;
                 m.categoria = categoria;
                 m.pagamento = pagamento;
                 m.importo = Math.round(importo * 100) / 100;
                 m.descrizione = descrizione;
+                applicaFine(m, fine);
                 salva();
                 chiudiModificaMovimento();
                 render();
@@ -2929,7 +3019,7 @@
                     return '<tr>' +
                         '<td class="c-data">' + p[2] + '/' + p[1] + '/' + p[0] + '</td>' +
                         '<td class="c-tipo ' + classeTipo(m.tipo) + '">' + labelTipo(m.tipo).slice(0, 3) + '</td>' +
-                        '<td class="c-cat">' + escapeHtml((iconaCategoria(m.tipo, m.categoria) ? iconaCategoria(m.tipo, m.categoria) + " " : "") + m.categoria) + '</td>' +
+                        '<td class="c-cat">' + escapeHtml((iconaCategoria(m.tipo, m.categoria) ? iconaCategoria(m.tipo, m.categoria) + " " : "") + m.categoria) + badgeFine(m) + '</td>' +
                         (m.descrizione
                             ? '<td class="desc" title="' + escapeHtml(m.descrizione) + '">' + escapeHtml(m.descrizione) + '</td>'
                             : '<td class="desc desc-empty">—</td>') +
@@ -3301,6 +3391,78 @@
             // Fonti che coprono tutti gli anni (nessun filtro per mese o per anno selezionato)
             function fonteTuttiAnni(f) { return f === "anni" || f === "inv_anni" || f === "inv_cumulato" || f === "inv_tipologia_tutti"; }
             function fonteMensile(f) { return f === "mensile" || f === "saldo_mensile" || f === "saldo_progressivo" || fonteTuttiAnni(f); }
+            // Scadenza o vendita dei titoli (solo investimenti)
+            function haFine(m) { return m.tipo === "investimento" && (m.tipoFine === "scadenza" || m.tipoFine === "vendita") && /^\d{4}-\d{2}-\d{2}$/.test(m.dataFine || ""); }
+            function fmtData(d) { return d ? d.split("-").reverse().join("/") : "—"; }
+            function oggiISO() {
+                var d = new Date();
+                return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+            }
+            function statoFine(m) {
+                if (!haFine(m)) return { chiuso: false, testo: "In portafoglio" };
+                var oggi = oggiISO();
+                if (m.dataFine <= oggi) return { chiuso: true, testo: m.tipoFine === "vendita" ? "Venduto" : "Scaduto" };
+                var giorni = Math.round((new Date(m.dataFine + "T00:00:00") - new Date(oggi + "T00:00:00")) / 86400000);
+                return { chiuso: false, testo: (m.tipoFine === "vendita" ? "Vendita tra " : "Scade tra ") + giorni + (giorni === 1 ? " giorno" : " giorni") };
+            }
+            function badgeFine(m) {
+                if (!haFine(m)) return "";
+                var st = statoFine(m);
+                var etich = m.tipoFine === "vendita" ? (st.chiuso ? "💰 Venduto " : "💰 Vendita ") : (st.chiuso ? "⏳ Scaduto " : "⏳ Scad. ");
+                return '<span class="fine-badge' + (st.chiuso ? " chiuso" : "") + '" title="' + escapeHtml(st.testo) + '">' + etich + fmtData(m.dataFine) + '</span>';
+            }
+            function leggiFine(selTipo, inpData, dataAcquisto) {
+                var t = document.getElementById(selTipo).value, d = document.getElementById(inpData).value;
+                if (!t) return { ok: true, tipoFine: "", dataFine: "" };
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, msg: "Inserisci la data di " + (t === "vendita" ? "vendita" : "scadenza") };
+                if (d < dataAcquisto) return { ok: false, msg: "La data di " + (t === "vendita" ? "vendita" : "scadenza") + " non può precedere l'acquisto" };
+                return { ok: true, tipoFine: t, dataFine: d };
+            }
+            function applicaFine(m, fine) {
+                if (m.tipo === "investimento" && fine.tipoFine) { m.tipoFine = fine.tipoFine; m.dataFine = fine.dataFine; }
+                else { delete m.tipoFine; delete m.dataFine; }
+            }
+            function aggiornaCampiFine(selTipoMov, ids, selTipo, inpData) {
+                var inv = document.getElementById(selTipoMov).value === "investimento";
+                ids.forEach(function (id) { document.getElementById(id).hidden = !inv; });
+                var dEl = document.getElementById(inpData);
+                dEl.disabled = !document.getElementById(selTipo).value;
+            }
+            function renderScadenze() {
+                var lista = tuttiInvestimenti().slice();
+                var oggi = oggiISO(), attivi = 0, scaduti = 0, venduti = 0, prossima = null;
+                lista.forEach(function (m) {
+                    var st = statoFine(m);
+                    if (!st.chiuso) attivi++;
+                    else if (m.tipoFine === "vendita") venduti++;
+                    else scaduti++;
+                    if (haFine(m) && m.dataFine > oggi && (!prossima || m.dataFine < prossima.dataFine)) prossima = m;
+                });
+                document.getElementById("invAttivi").textContent = attivi;
+                document.getElementById("invScaduti").textContent = scaduti;
+                document.getElementById("invVenduti").textContent = venduti;
+                document.getElementById("invProssima").textContent = prossima ? fmtData(prossima.dataFine) : "—";
+                var body = document.getElementById("bodyScadenze");
+                if (!lista.length) { body.innerHTML = '<tr><td colspan="5" class="empty">Nessun investimento registrato</td></tr>'; return; }
+                // Prima i titoli con scadenza/vendita futura (più vicina in alto), poi quelli senza data, poi quelli chiusi
+                function rango(m) { var st = statoFine(m); return st.chiuso ? 2 : haFine(m) ? 0 : 1; }
+                lista.sort(function (a, b) {
+                    var ra = rango(a), rb = rango(b);
+                    if (ra !== rb) return ra - rb;
+                    if (ra === 0) return a.dataFine.localeCompare(b.dataFine);
+                    if (ra === 2) return b.dataFine.localeCompare(a.dataFine);
+                    return b.data.localeCompare(a.data);
+                });
+                body.innerHTML = lista.map(function (m) {
+                    var st = statoFine(m), ico = iconaCategoria(m.tipo, m.categoria);
+                    var titolo = (ico ? ico + " " : "") + m.categoria + (m.descrizione ? " · " + m.descrizione : "");
+                    var fine = haFine(m) ? (m.tipoFine === "vendita" ? "💰 Vendita " : "⏳ Scadenza ") + fmtData(m.dataFine) : "—";
+                    return '<tr><td>' + escapeHtml(titolo) + '</td><td>' + fmtData(m.data) + '</td>' +
+                        '<td class="num inv" style="text-align:right">' + fmt(m.importo) + '</td>' +
+                        '<td>' + fine + '</td>' +
+                        '<td><span class="fine-badge' + (st.chiuso ? " chiuso" : "") + '" style="margin-left:0">' + escapeHtml(st.testo) + '</span></td></tr>';
+                }).join("");
+            }
             function tuttiInvestimenti() {
                 return tuttiMovimenti.filter(function (m) { return m.tipo === "investimento" && m.data && parseInt(m.data.slice(0, 4), 10); });
             }
@@ -3716,7 +3878,7 @@
                     var p = m.data.split("-");
                     return '<div class="ultimo"><span class="u-ico">' + escapeHtml(iconaCategoria(m.tipo, m.categoria) || "•") + '</span>' +
                         '<div class="u-txt"><div class="u-cat">' + escapeHtml(m.categoria) + '</div>' +
-                        '<div class="u-meta">' + p[2] + '/' + p[1] + ' · ' + escapeHtml(m.pagamento || "—") + (m.descrizione ? ' · ' + escapeHtml(m.descrizione) : '') + '</div></div>' +
+                        '<div class="u-meta">' + p[2] + '/' + p[1] + ' · ' + escapeHtml(m.pagamento || "—") + (m.descrizione ? ' · ' + escapeHtml(m.descrizione) : '') + (haFine(m) ? ' · ' + (m.tipoFine === "vendita" ? "vendita " : "scadenza ") + fmtData(m.dataFine) : '') + '</div></div>' +
                         '<span class="num ' + coloreTipo(m.tipo) + '">' + segnoTipo(m.tipo) + ' ' + fmt(m.importo) + '</span></div>';
                 }).join("");
             }
@@ -3759,6 +3921,7 @@
                 disegna(document.getElementById("graficoInvAnni"), { fonte: "inv_anni", tipo: "barre" });
                 disegna(document.getElementById("graficoInvCumulato"), { fonte: "inv_cumulato", tipo: "linee" });
                 disegna(document.getElementById("graficoInvTipologia"), { fonte: "inv_tipologia_tutti", tipo: "torta" });
+                renderScadenze();
             }
             function renderGraficiPagine() {
                 disegna(document.getElementById("graficoCategorie"), { fonte: "cat_spesa", tipo: "torta" });
@@ -3807,12 +3970,13 @@
             function esportaAnnoCorrente() {
                 var lista = movimentiAnno(annoCorrente);
                 if (!lista.length) return mostraToast("Nessun dato nel " + annoCorrente, true);
-                var righe = [["Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo"]];
+                var righe = [["Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo", "Scadenza/Vendita", "Data scadenza/vendita"]];
                 lista.slice().sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
-                    righe.push([m.data, labelTipo(m.tipo), m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2)]);
+                    righe.push([m.data, labelTipo(m.tipo), m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2),
+                        haFine(m) ? (m.tipoFine === "vendita" ? "Vendita" : "Scadenza") : "", haFine(m) ? m.dataFine : ""]);
                 });
                 girofondiAnno(annoCorrente).sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
-                    righe.push([m.data, "Girofondo", descrizioneGiro(m), "", m.descrizione || "", m.importo.toFixed(2)]);
+                    righe.push([m.data, "Girofondo", descrizioneGiro(m), "", m.descrizione || "", m.importo.toFixed(2), "", ""]);
                 });
                 scaricaCSV(righe, "bilancio_" + annoCorrente + ".csv");
                 mostraToast("CSV " + annoCorrente + " scaricato");
@@ -3820,9 +3984,10 @@
 
             function esportaTutti() {
                 if (!tuttiMovimenti.length) return mostraToast("Nessun dato", true);
-                var righe = [["Anno", "Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo"]];
+                var righe = [["Anno", "Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo", "Scadenza/Vendita", "Data scadenza/vendita"]];
                 tuttiMovimenti.slice().sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
-                    righe.push([m.data.split("-")[0], m.data, labelTipo(m.tipo), isGiro(m) ? descrizioneGiro(m) : m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2)]);
+                    righe.push([m.data.split("-")[0], m.data, labelTipo(m.tipo), isGiro(m) ? descrizioneGiro(m) : m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2),
+                        haFine(m) ? (m.tipoFine === "vendita" ? "Vendita" : "Scadenza") : "", haFine(m) ? m.dataFine : ""]);
                 });
                 scaricaCSV(righe, "bilancio_tutti_anni.csv");
                 mostraToast("CSV completo scaricato");
@@ -3832,7 +3997,10 @@
             aggiornaSelettoreAnni();
 
             selAnno.addEventListener("change", function (e) { cambiaAnno(e.target.value); });
-            document.getElementById("tipo").addEventListener("change", function () { aggiornaCategorie(); aggiornaLimitiData(); });
+            document.getElementById("tipo").addEventListener("change", function () { aggiornaCategorie(); aggiornaLimitiData(); aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine"); });
+            document.getElementById("tipoFine").addEventListener("change", function () { aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine"); });
+            document.getElementById("movDlgTipoFine").addEventListener("change", function () { aggiornaCampiFine("movDlgTipo", ["movDlgCampiFine", "movDlgCampiFineData"], "movDlgTipoFine", "movDlgDataFine"); });
+            aggiornaCampiFine("tipo", ["rigaFine"], "tipoFine", "dataFine");
             document.getElementById("btnAggiungi").addEventListener("click", aggiungi);
             document.getElementById("btnGirofondo").addEventListener("click", registraGirofondo);
             document.getElementById("btnSaldiIniziali").addEventListener("click", salvaSaldiIniziali);
@@ -3880,6 +4048,7 @@
             });
             document.getElementById("movDlgAnnulla").addEventListener("click", chiudiModificaMovimento);
             document.getElementById("movDlgTipo").addEventListener("change", function () {
+                aggiornaCampiFine("movDlgTipo", ["movDlgCampiFine", "movDlgCampiFineData"], "movDlgTipoFine", "movDlgDataFine");
                 document.getElementById("movDlgData").min = annoMinimoPer(document.getElementById("movDlgTipo").value) + "-01-01";
                 var cat = document.getElementById("movDlgCategoria").value;
                 aggiornaCategorieDialog(movInModifica && tipoNorm(movInModifica.tipo) === document.getElementById("movDlgTipo").value ? movInModifica.categoria : cat);

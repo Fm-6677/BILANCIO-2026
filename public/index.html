@@ -2387,6 +2387,22 @@
                 mostraToast("Saldi iniziali salvati ✓");
             }
             function saldoInizialeTotale() { return saldiIniziali.cassa + saldiIniziali.banca; }
+            // Saldo del conto all'inizio del periodo mostrato nei movimenti (1° gennaio dell'anno o 1° giorno del mese filtrato)
+            function inizioPeriodoMovimenti() { return annoCorrente + "-" + (filtri.mese || "01") + "-01"; }
+            function saldoInizialePeriodo(conto) {
+                var tot = saldiIniziali[conto] || 0, limite = inizioPeriodoMovimenti();
+                tuttiMovimenti.forEach(function (m) {
+                    if (m.data && m.data < limite) tot += effettoSuConto(m, conto);
+                });
+                return tot;
+            }
+            function etichettaInizioPeriodo() {
+                var d = inizioPeriodoMovimenti().split("-");
+                return "al " + parseInt(d[2], 10) + "/" + parseInt(d[1], 10) + "/" + d[0];
+            }
+            // Il saldo finale ha senso solo se non ci sono filtri che escludono movimenti del conto
+            function filtriParziali() { return !!(filtri.testo || filtri.categoria || filtri.pagamento); }
+            function importoConSegno(v) { return (v < 0 ? "− " : "") + fmt(Math.abs(v)); }
             function saldoConto(conto, finoAnno) {
                 var tot = saldiIniziali[conto] || 0;
                 tuttiMovimenti.forEach(function (m) {
@@ -2718,9 +2734,11 @@
                 if (r) tot.push('<span>Risparmi <b class="sav">' + fmt(r) + '</b></span>');
                 if (inv) tot.push('<span>Investimenti <b class="inv">' + fmt(inv) + '</b></span>');
                 if (isConto(filtri.tipo)) {
-                    var sc = 0;
+                    var sc = 0, si = saldoInizialePeriodo(filtri.tipo);
                     filtrati.forEach(function (m) { sc += effettoSuConto(m, filtri.tipo); });
-                    tot.push('<span>Saldo ' + CONTI[filtri.tipo] + ' <b class="' + (sc >= 0 ? "pos" : "neg") + '">' + (sc < 0 ? "− " : "") + fmt(Math.abs(sc)) + '</b></span>');
+                    tot.push('<span>Saldo iniziale <b class="' + (si >= 0 ? "pos" : "neg") + '">' + importoConSegno(si) + '</b></span>');
+                    tot.push('<span>Saldo movimenti <b class="' + (sc >= 0 ? "pos" : "neg") + '">' + importoConSegno(sc) + '</b></span>');
+                    if (!filtriParziali()) tot.push('<span>Saldo finale ' + CONTI[filtri.tipo] + ' <b class="' + (si + sc >= 0 ? "pos" : "neg") + '">' + importoConSegno(si + sc) + '</b></span>');
                 }
                 info.innerHTML = '<span>' + conteggio + '</span>' +
                     (tot.length ? '<span class="tot">' + tot.join("") + '</span>' : "") +
@@ -2730,7 +2748,7 @@
 
             function renderTotaliTabella(lista) {
                 var foot = document.getElementById("footMov");
-                if (!lista.length) { foot.innerHTML = ""; return; }
+                if (!lista.length && !isConto(filtri.tipo)) { foot.innerHTML = ""; return; }
                 var tot = { entrata: 0, spesa: 0, risparmio: 0, investimento: 0 }, n = { entrata: 0, spesa: 0, risparmio: 0, investimento: 0 };
                 var giroIn = 0, giroOut = 0, nGiroIn = 0, nGiroOut = 0;
                 lista.forEach(function (m) {
@@ -2753,7 +2771,13 @@
                         (conteggio != null ? '<small>(' + conteggio + ')</small>' : '') + '</td>' +
                         '<td class="num ' + colore + '">' + valore + '</td><td></td></tr>';
                 }
-                var html = presenti.map(function (t) {
+                var html = "";
+                var si = isConto(filtri.tipo) ? saldoInizialePeriodo(filtri.tipo) : 0;
+                if (isConto(filtri.tipo)) {
+                    html += riga("tot-saldo", "Saldo iniziale " + CONTI[filtri.tipo] + " (" + etichettaInizioPeriodo() + ")", null,
+                        importoConSegno(si), si >= 0 ? "pos" : "neg");
+                }
+                html += presenti.map(function (t) {
                     return riga("", etichette[t], n[t], segnoTipo(t) + " " + fmt(tot[t]), coloreTipo(t));
                 }).join("");
                 if (n.entrata && n.spesa) {
@@ -2766,8 +2790,13 @@
                     if (nGiroOut) html += riga("", "Girofondi in uscita", nGiroOut, "− " + fmt(giroOut), "gir");
                     var sc = 0;
                     lista.forEach(function (m) { sc += effettoSuConto(m, filtri.tipo); });
-                    html += riga("tot-saldo", "Saldo " + CONTI[filtri.tipo] + (filtri.tipo === "banca" ? " (entrate − spese ± girofondi)" : filtri.tipo === "cassa" ? " (entrate − spese − risparmi ± girofondi)" : " (risparmi in contanti ± girofondi)"), null,
-                        (sc < 0 ? "− " : "") + fmt(Math.abs(sc)), sc >= 0 ? "pos" : "neg");
+                    html += riga("tot-saldo", "Saldo movimenti " + CONTI[filtri.tipo] + (filtri.tipo === "banca" ? " (entrate − spese ± girofondi)" : filtri.tipo === "cassa" ? " (entrate − spese − risparmi ± girofondi)" : " (risparmi in contanti ± girofondi)"), null,
+                        importoConSegno(sc), sc >= 0 ? "pos" : "neg");
+                    if (!filtriParziali()) {
+                        var sf = si + sc;
+                        html += riga("tot-saldo", "Saldo finale " + CONTI[filtri.tipo] + " (saldo iniziale + movimenti)", null,
+                            importoConSegno(sf), sf >= 0 ? "pos" : "neg");
+                    }
                 }
                 foot.innerHTML = html;
             }

@@ -1519,7 +1519,22 @@
                     <div class="val" id="saldoBanca">€ 0,00</div>
                 </div>
             </div>
-            <p class="filtri-info" style="margin-top:10px">Cassa = movimenti pagati in contanti, Banca = tutti gli altri metodi. Saldi complessivi a fine anno (entrate − spese ± girofondi).</p>
+            <p class="filtri-info" style="margin-top:10px">Cassa = movimenti pagati in contanti, Banca = tutti gli altri metodi. Saldi complessivi a fine anno (saldo iniziale + entrate − spese ± girofondi).</p>
+            <div class="giro-form">
+                <h3 class="sub-title">🏁 Saldi iniziali</h3>
+                <p class="filtri-info" style="margin:0 0 10px">Quanto avevi in cassa e in banca prima del primo movimento registrato. Si sommano ai saldi e al riporto degli anni precedenti.</p>
+                <div class="row">
+                    <div class="field">
+                        <label for="inizialeCassa">💵 Cassa iniziale</label>
+                        <input type="number" id="inizialeCassa" step="0.01" placeholder="0,00" inputmode="decimal">
+                    </div>
+                    <div class="field">
+                        <label for="inizialeBanca">🏦 Banca iniziale</label>
+                        <input type="number" id="inizialeBanca" step="0.01" placeholder="0,00" inputmode="decimal">
+                    </div>
+                </div>
+                <button class="btn-full" id="btnSaldiIniziali" style="margin-top:12px">Salva saldi iniziali</button>
+            </div>
             <div class="giro-form">
                 <h3 class="sub-title">⇄ Nuovo girofondo</h3>
                 <div class="row">
@@ -1561,7 +1576,7 @@
                     <div class="val" id="saldoAnno">€ 0,00</div>
                 </div>
                 <div class="stat y">
-                    <div class="lbl">Riporto anni precedenti</div>
+                    <div class="lbl">Riporto (iniziale + anni prec.)</div>
                     <div class="val" id="saldoRiporto">€ 0,00</div>
                 </div>
                 <div class="stat g">
@@ -2103,12 +2118,12 @@
             var istantanea = {};         // id -> JSON dell'ultimo stato noto (per calcolare le differenze)
             var inAttesa = nuovaCoda();  // modifiche locali non ancora inviate
 
-            function nuovaCoda() { return { upsert: {}, elimina: {}, categorie: null, report: null }; }
+            function nuovaCoda() { return { upsert: {}, elimina: {}, categorie: null, report: null, saldiIniziali: null }; }
             function caricaInAttesa() {
                 try {
                     var o = JSON.parse(localStorage.getItem(SYNC_PENDING_KEY) || "null");
                     if (o && typeof o === "object") {
-                        inAttesa = { upsert: o.upsert || {}, elimina: o.elimina || {}, categorie: o.categorie || null, report: Array.isArray(o.report) ? o.report : null };
+                        inAttesa = { upsert: o.upsert || {}, elimina: o.elimina || {}, categorie: o.categorie || null, report: Array.isArray(o.report) ? o.report : null, saldiIniziali: o.saldiIniziali ? normalizzaSaldiIniziali(o.saldiIniziali) : null };
                     }
                 } catch (e) { inAttesa = nuovaCoda(); }
             }
@@ -2116,7 +2131,7 @@
                 try { localStorage.setItem(SYNC_PENDING_KEY, JSON.stringify(inAttesa)); } catch (e) { /* ignora */ }
             }
             function codaVuota(q) {
-                return !Object.keys(q.upsert).length && !Object.keys(q.elimina).length && !q.categorie && !q.report;
+                return !Object.keys(q.upsert).length && !Object.keys(q.elimina).length && !q.categorie && !q.report && !q.saldiIniziali;
             }
             function aggiornaIstantanea() {
                 istantanea = {};
@@ -2173,6 +2188,9 @@
                     if (!inAttesa.report && reportSalvati.length && !(Array.isArray(stato.report) && stato.report.length)) {
                         inAttesa.report = JSON.parse(JSON.stringify(reportSalvati));
                     }
+                    if (!inAttesa.saldiIniziali && !stato.saldiIniziali && (saldiIniziali.cassa || saldiIniziali.banca)) {
+                        inAttesa.saldiIniziali = normalizzaSaldiIniziali(saldiIniziali);
+                    }
                     if (!inAttesa.categorie) {
                         var unite = stato.categorie ? (haCategorieLocali ? unisciCategorie(stato.categorie, categorie) : normalizzaCategorie(stato.categorie)) : categorie;
                         if (!stato.categorie || JSON.stringify(unite) !== JSON.stringify(normalizzaCategorie(stato.categorie))) {
@@ -2198,18 +2216,24 @@
                 var nuoviReport = normalizzaReport(inAttesa.report ? inAttesa.report
                     : Array.isArray(stato.report) ? stato.report : reportSalvati);
 
-                var cambiato = JSON.stringify(nuoviMov) !== JSON.stringify(tuttiMovimenti) ||
+                var nuoviSaldi = normalizzaSaldiIniziali(inAttesa.saldiIniziali ? inAttesa.saldiIniziali
+                    : stato.saldiIniziali ? stato.saldiIniziali : saldiIniziali);
+
+                var cambiato = JSON.stringify(nuoviSaldi) !== JSON.stringify(saldiIniziali) ||
+                    JSON.stringify(nuoviMov) !== JSON.stringify(tuttiMovimenti) ||
                     JSON.stringify(nuoveCat) !== JSON.stringify(categorie) ||
                     JSON.stringify(nuoviReport) !== JSON.stringify(reportSalvati);
                 tuttiMovimenti = nuoviMov;
                 categorie = nuoveCat;
                 reportSalvati = nuoviReport;
+                saldiIniziali = nuoviSaldi;
                 aggiornaIstantanea();
                 syncVersione = stato.versione;
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(tuttiMovimenti));
                     localStorage.setItem(CAT_STORAGE_KEY, JSON.stringify(categorie));
                     localStorage.setItem(REPORT_KEY, JSON.stringify(reportSalvati));
+                    localStorage.setItem(SALDI_INIZIALI_KEY, JSON.stringify(saldiIniziali));
                     localStorage.setItem(SYNC_INIT_KEY, "1");
                 } catch (e) { /* ignora */ }
                 salvaInAttesa();
@@ -2257,7 +2281,8 @@
                             upsert: Object.keys(invio.upsert).map(function (id) { return invio.upsert[id]; }),
                             elimina: Object.keys(invio.elimina),
                             categorie: invio.categorie,
-                            report: invio.report
+                            report: invio.report,
+                            saldiIniziali: invio.saldiIniziali
                         })
                     }).then(function (stato) { invio = null; applicaServer(stato); });
                 } else {
@@ -2277,6 +2302,7 @@
                         });
                         if (!inAttesa.categorie) inAttesa.categorie = invio.categorie;
                         if (!inAttesa.report) inAttesa.report = invio.report;
+                        if (!inAttesa.saldiIniziali) inAttesa.saldiIniziali = invio.saldiIniziali;
                         salvaInAttesa();
                     }
                     statoSync("offline", codaVuota(inAttesa) ? "Offline" : "Offline · modifiche salvate sul dispositivo");
@@ -2312,8 +2338,34 @@
                 if (contoDi(m) !== conto) return 0;
                 return m.tipo === "entrata" ? m.importo : m.tipo === "spesa" ? -m.importo : 0;
             }
+            // Saldi iniziali di Cassa e Banca (prima del primo movimento registrato), salvati nel database
+            var SALDI_INIZIALI_KEY = "bilancio_saldi_iniziali_v1";
+            var saldiIniziali = { cassa: 0, banca: 0 };
+            function normalizzaSaldiIniziali(o) {
+                function n(v) { v = Number(v); return isFinite(v) ? Math.round(v * 100) / 100 : 0; }
+                return { cassa: n(o && o.cassa), banca: n(o && o.banca) };
+            }
+            function caricaSaldiIniziali() {
+                try { saldiIniziali = normalizzaSaldiIniziali(JSON.parse(localStorage.getItem(SALDI_INIZIALI_KEY) || "null")); }
+                catch (e) { saldiIniziali = { cassa: 0, banca: 0 }; }
+            }
+            function salvaSaldiIniziali() {
+                var vc = document.getElementById("inizialeCassa").value.trim();
+                var vb = document.getElementById("inizialeBanca").value.trim();
+                var c = vc === "" ? 0 : parseFloat(vc.replace(",", "."));
+                var b = vb === "" ? 0 : parseFloat(vb.replace(",", "."));
+                if (!isFinite(c) || !isFinite(b)) return mostraToast("Importo non valido", true);
+                saldiIniziali = normalizzaSaldiIniziali({ cassa: c, banca: b });
+                try { localStorage.setItem(SALDI_INIZIALI_KEY, JSON.stringify(saldiIniziali)); } catch (e) { /* ignora */ }
+                inAttesa.saldiIniziali = JSON.parse(JSON.stringify(saldiIniziali));
+                salvaInAttesa();
+                programmaInvio();
+                render();
+                mostraToast("Saldi iniziali salvati ✓");
+            }
+            function saldoInizialeTotale() { return saldiIniziali.cassa + saldiIniziali.banca; }
             function saldoConto(conto, finoAnno) {
-                var tot = 0;
+                var tot = saldiIniziali[conto] || 0;
                 tuttiMovimenti.forEach(function (m) {
                     if (!m.data || parseInt(m.data.slice(0, 4), 10) > finoAnno) return;
                     tot += effettoSuConto(m, conto);
@@ -3066,7 +3118,7 @@
                 return t;
             }
             function riportoAl(anno) {
-                var tot = 0;
+                var tot = saldoInizialeTotale();
                 tuttiMovimenti.forEach(function (m) {
                     if (!m.data || parseInt(m.data.slice(0, 4), 10) >= anno) return;
                     if (m.tipo === "entrata") tot += m.importo;
@@ -3522,6 +3574,10 @@
                 document.getElementById("investimentiAccumulati").textContent = fmt(inv);
                 imposta("saldoCassa", saldoConto("cassa", annoCorrente));
                 imposta("saldoBanca", saldoConto("banca", annoCorrente));
+                [["inizialeCassa", "cassa"], ["inizialeBanca", "banca"]].forEach(function (x) {
+                    var el = document.getElementById(x[0]);
+                    if (document.activeElement !== el) el.value = saldiIniziali[x[1]] ? saldiIniziali[x[1]].toFixed(2) : "";
+                });
                 disegna(document.getElementById("graficoSaldo"), { fonte: "saldo_progressivo", tipo: "linee" });
             }
             function renderGraficiPagine() {
@@ -3602,6 +3658,7 @@
             document.getElementById("tipo").addEventListener("change", aggiornaCategorie);
             document.getElementById("btnAggiungi").addEventListener("click", aggiungi);
             document.getElementById("btnGirofondo").addEventListener("click", registraGirofondo);
+            document.getElementById("btnSaldiIniziali").addEventListener("click", salvaSaldiIniziali);
             document.getElementById("btnAggiungiCat").addEventListener("click", aggiungiCategoria);
             document.getElementById("nuovaCatNome").addEventListener("keypress", function (ev) {
                 if (ev.key === "Enter") aggiungiCategoria();
@@ -3700,6 +3757,7 @@
             carica();
             caricaCategorieCustom();
             caricaReport();
+            caricaSaldiIniziali();
             caricaInAttesa();
             aggiornaIstantanea();
             aggiornaCategorie();

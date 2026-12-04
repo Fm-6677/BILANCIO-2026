@@ -576,7 +576,8 @@
         .tipo-investimento { color: var(--gold-2); font-weight: 500 }
         .tipo-girofondo { color: var(--blue-2); font-weight: 500 }
         .gir { color: var(--blue-2) }
-        .conti-summary { grid-template-columns: repeat(2, 1fr) }
+        .conti-summary { grid-template-columns: repeat(3, 1fr) }
+        @media (max-width: 560px) { .conti-summary { grid-template-columns: 1fr } }
         .giro-form { margin-top: 22px }
         .giro-form .row + .row { margin-top: 12px !important }
 
@@ -1467,6 +1468,7 @@
                         <optgroup label="Conto">
                             <option value="cassa">💵 Cassa (contanti)</option>
                             <option value="banca">🏦 Banca (altri metodi)</option>
+                            <option value="salvadanaio">🐷 Salvadanaio (risparmi in contanti)</option>
                         </optgroup>
                     </select>
                 </div>
@@ -1507,7 +1509,7 @@
         <section class="page" id="pagina-saldi" data-page="saldi">
         <div class="card">
             <div class="card-head">
-                <h2><span class="ico">🏦</span> Cassa e Banca <span class="badge-year" id="annoConti"></span></h2>
+                <h2><span class="ico">🏦</span> Cassa, Banca e Salvadanaio <span class="badge-year" id="annoConti"></span></h2>
             </div>
             <div class="summary conti-summary">
                 <div class="stat y">
@@ -1518,11 +1520,15 @@
                     <div class="lbl">🏦 Saldo Banca</div>
                     <div class="val" id="saldoBanca">€ 0,00</div>
                 </div>
+                <div class="stat p">
+                    <div class="lbl">🐷 Salvadanaio</div>
+                    <div class="val" id="saldoSalvadanaio">€ 0,00</div>
+                </div>
             </div>
-            <p class="filtri-info" style="margin-top:10px">Cassa = movimenti pagati in contanti, Banca = tutti gli altri metodi. Saldi complessivi a fine anno (saldo iniziale + entrate − spese ± girofondi).</p>
+            <p class="filtri-info" style="margin-top:10px">Cassa = movimenti pagati in contanti, Banca = tutti gli altri metodi. I risparmi pagati in contanti escono dalla Cassa e vanno nel Salvadanaio. Saldi complessivi a fine anno (saldo iniziale + entrate − spese − risparmi in contanti ± girofondi).</p>
             <div class="giro-form">
                 <h3 class="sub-title">🏁 Saldi iniziali</h3>
-                <p class="filtri-info" style="margin:0 0 10px">Quanto avevi in cassa e in banca prima del primo movimento registrato. Si sommano ai saldi e al riporto degli anni precedenti.</p>
+                <p class="filtri-info" style="margin:0 0 10px">Quanto avevi in cassa, in banca e nel salvadanaio prima del primo movimento registrato. Si sommano ai saldi e al riporto degli anni precedenti.</p>
                 <div class="row">
                     <div class="field">
                         <label for="inizialeCassa">💵 Cassa iniziale</label>
@@ -1531,6 +1537,10 @@
                     <div class="field">
                         <label for="inizialeBanca">🏦 Banca iniziale</label>
                         <input type="number" id="inizialeBanca" step="0.01" placeholder="0,00" inputmode="decimal">
+                    </div>
+                    <div class="field">
+                        <label for="inizialeSalvadanaio">🐷 Salvadanaio iniziale</label>
+                        <input type="number" id="inizialeSalvadanaio" step="0.01" placeholder="0,00" inputmode="decimal">
                     </div>
                 </div>
                 <button class="btn-full" id="btnSaldiIniziali" style="margin-top:12px">Salva saldi iniziali</button>
@@ -1543,6 +1553,9 @@
                         <select id="giroDirezione">
                             <option value="banca-cassa">🏦 Banca → 💵 Cassa (prelievo)</option>
                             <option value="cassa-banca">💵 Cassa → 🏦 Banca (versamento)</option>
+                            <option value="cassa-salvadanaio">💵 Cassa → 🐷 Salvadanaio</option>
+                            <option value="salvadanaio-cassa">🐷 Salvadanaio → 💵 Cassa</option>
+                            <option value="salvadanaio-banca">🐷 Salvadanaio → 🏦 Banca (versamento)</option>
                         </select>
                     </div>
                 </div>
@@ -2188,7 +2201,7 @@
                     if (!inAttesa.report && reportSalvati.length && !(Array.isArray(stato.report) && stato.report.length)) {
                         inAttesa.report = JSON.parse(JSON.stringify(reportSalvati));
                     }
-                    if (!inAttesa.saldiIniziali && !stato.saldiIniziali && (saldiIniziali.cassa || saldiIniziali.banca)) {
+                    if (!inAttesa.saldiIniziali && !stato.saldiIniziali && (saldiIniziali.cassa || saldiIniziali.banca || saldiIniziali.salvadanaio)) {
                         inAttesa.saldiIniziali = normalizzaSaldiIniziali(saldiIniziali);
                     }
                     if (!inAttesa.categorie) {
@@ -2327,35 +2340,45 @@
             function segnoTipo(t) { return t === "entrata" ? "+" : t === "spesa" ? "−" : t === "girofondo" ? "⇄" : "↗"; }
             function coloreTipo(t) { return t === "entrata" ? "pos" : t === "spesa" ? "neg" : t === "investimento" ? "inv" : t === "girofondo" ? "gir" : "sav"; }
 
-            // ===== Conti: Cassa (contanti) e Banca (tutti gli altri metodi) =====
-            var CONTI = { cassa: "💵 Cassa", banca: "🏦 Banca" };
+            // ===== Conti: Cassa (contanti), Banca (tutti gli altri metodi) e Salvadanaio (risparmi in contanti) =====
+            var CONTI = { cassa: "💵 Cassa", banca: "🏦 Banca", salvadanaio: "🐷 Salvadanaio" };
             function isGiro(m) { return m.tipo === "girofondo"; }
-            function isConto(v) { return v === "cassa" || v === "banca"; }
+            function isConto(v) { return v === "cassa" || v === "banca" || v === "salvadanaio"; }
             function contoDi(m) { return m.pagamento === "Contanti" ? "cassa" : "banca"; }
-            // Effetto di un movimento sul saldo del conto (coerente con il saldo: solo entrate, spese e girofondi)
+            function isRisparmioContanti(m) { return m.tipo === "risparmio" && m.pagamento === "Contanti"; }
+            // Conti toccati da un movimento (un risparmio in contanti passa dalla Cassa al Salvadanaio)
+            function tocca(m, conto) {
+                if (isGiro(m)) return m.da === conto || m.a === conto;
+                if (isRisparmioContanti(m)) return conto === "cassa" || conto === "salvadanaio";
+                return contoDi(m) === conto;
+            }
+            // Effetto di un movimento sul saldo del conto: entrate, spese, girofondi e risparmi in contanti
             function effettoSuConto(m, conto) {
                 if (isGiro(m)) return m.a === conto ? m.importo : m.da === conto ? -m.importo : 0;
+                if (isRisparmioContanti(m)) return conto === "cassa" ? -m.importo : conto === "salvadanaio" ? m.importo : 0;
                 if (contoDi(m) !== conto) return 0;
                 return m.tipo === "entrata" ? m.importo : m.tipo === "spesa" ? -m.importo : 0;
             }
             // Saldi iniziali di Cassa e Banca (prima del primo movimento registrato), salvati nel database
             var SALDI_INIZIALI_KEY = "bilancio_saldi_iniziali_v1";
-            var saldiIniziali = { cassa: 0, banca: 0 };
+            var saldiIniziali = { cassa: 0, banca: 0, salvadanaio: 0 };
             function normalizzaSaldiIniziali(o) {
                 function n(v) { v = Number(v); return isFinite(v) ? Math.round(v * 100) / 100 : 0; }
-                return { cassa: n(o && o.cassa), banca: n(o && o.banca) };
+                return { cassa: n(o && o.cassa), banca: n(o && o.banca), salvadanaio: n(o && o.salvadanaio) };
             }
             function caricaSaldiIniziali() {
                 try { saldiIniziali = normalizzaSaldiIniziali(JSON.parse(localStorage.getItem(SALDI_INIZIALI_KEY) || "null")); }
-                catch (e) { saldiIniziali = { cassa: 0, banca: 0 }; }
+                catch (e) { saldiIniziali = { cassa: 0, banca: 0, salvadanaio: 0 }; }
             }
             function salvaSaldiIniziali() {
                 var vc = document.getElementById("inizialeCassa").value.trim();
                 var vb = document.getElementById("inizialeBanca").value.trim();
+                var vs = document.getElementById("inizialeSalvadanaio").value.trim();
                 var c = vc === "" ? 0 : parseFloat(vc.replace(",", "."));
                 var b = vb === "" ? 0 : parseFloat(vb.replace(",", "."));
-                if (!isFinite(c) || !isFinite(b)) return mostraToast("Importo non valido", true);
-                saldiIniziali = normalizzaSaldiIniziali({ cassa: c, banca: b });
+                var sv = vs === "" ? 0 : parseFloat(vs.replace(",", "."));
+                if (!isFinite(c) || !isFinite(b) || !isFinite(sv)) return mostraToast("Importo non valido", true);
+                saldiIniziali = normalizzaSaldiIniziali({ cassa: c, banca: b, salvadanaio: sv });
                 try { localStorage.setItem(SALDI_INIZIALI_KEY, JSON.stringify(saldiIniziali)); } catch (e) { /* ignora */ }
                 inAttesa.saldiIniziali = JSON.parse(JSON.stringify(saldiIniziali));
                 salvaInAttesa();
@@ -2605,7 +2628,7 @@
 
             function passaFiltri(m) {
                 if (isConto(filtri.tipo)) {
-                    if (isGiro(m) ? (m.da !== filtri.tipo && m.a !== filtri.tipo) : contoDi(m) !== filtri.tipo) return false;
+                    if (!tocca(m, filtri.tipo)) return false;
                 } else if (filtri.tipo && m.tipo !== filtri.tipo) return false;
                 if (isGiro(m) && (filtri.categoria || filtri.pagamento)) return false;
                 if (filtri.categoria && (m.tipo + "|" + m.categoria) !== filtri.categoria) return false;
@@ -2741,8 +2764,9 @@
                 if (isConto(filtri.tipo)) {
                     if (nGiroIn) html += riga("", "Girofondi in entrata", nGiroIn, "+ " + fmt(giroIn), "gir");
                     if (nGiroOut) html += riga("", "Girofondi in uscita", nGiroOut, "− " + fmt(giroOut), "gir");
-                    var sc = tot.entrata - tot.spesa + giroIn - giroOut;
-                    html += riga("tot-saldo", "Saldo " + CONTI[filtri.tipo] + " (entrate − spese ± girofondi)", null,
+                    var sc = 0;
+                    lista.forEach(function (m) { sc += effettoSuConto(m, filtri.tipo); });
+                    html += riga("tot-saldo", "Saldo " + CONTI[filtri.tipo] + (filtri.tipo === "banca" ? " (entrate − spese ± girofondi)" : filtri.tipo === "cassa" ? " (entrate − spese − risparmi ± girofondi)" : " (risparmi in contanti ± girofondi)"), null,
                         (sc < 0 ? "− " : "") + fmt(Math.abs(sc)), sc >= 0 ? "pos" : "neg");
                 }
                 foot.innerHTML = html;
@@ -3574,7 +3598,8 @@
                 document.getElementById("investimentiAccumulati").textContent = fmt(inv);
                 imposta("saldoCassa", saldoConto("cassa", annoCorrente));
                 imposta("saldoBanca", saldoConto("banca", annoCorrente));
-                [["inizialeCassa", "cassa"], ["inizialeBanca", "banca"]].forEach(function (x) {
+                imposta("saldoSalvadanaio", saldoConto("salvadanaio", annoCorrente));
+                [["inizialeCassa", "cassa"], ["inizialeBanca", "banca"], ["inizialeSalvadanaio", "salvadanaio"]].forEach(function (x) {
                     var el = document.getElementById(x[0]);
                     if (document.activeElement !== el) el.value = saldiIniziali[x[1]] ? saldiIniziali[x[1]].toFixed(2) : "";
                 });

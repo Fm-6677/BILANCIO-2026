@@ -37,13 +37,14 @@ async function versione() {
 
 async function statoCompleto() {
   const righe = await db.sql`SELECT dati FROM movimenti ORDER BY CASE WHEN id ~ '^[0-9]+([.][0-9]+)?$' THEN id::numeric END, id`;
-  const imp = await db.sql`SELECT chiave, valore FROM impostazioni WHERE chiave IN ('categorie', 'report')`;
+  const imp = await db.sql`SELECT chiave, valore FROM impostazioni WHERE chiave IN ('categorie', 'report', 'saldi_iniziali')`;
   const val = (k) => { const r = imp.find((x) => x.chiave === k); return r ? r.valore : null; };
   return {
     versione: await versione(),
     movimenti: righe.map((r) => r.dati),
     categorie: val("categorie"),
     report: val("report"),
+    saldiIniziali: val("saldi_iniziali"),
   };
 }
 
@@ -56,6 +57,12 @@ async function sync(req) {
   if (!upsert.every(movimentoValido) || !elimina.every(idValido)) return json({ errore: "Dati non validi" }, 400);
   const report = Array.isArray(body?.report) ? body.report : null;
   if (report && (report.length > MAX_REPORT || !report.every(reportValido))) return json({ errore: "Report non validi" }, 400);
+  const si = body?.saldiIniziali;
+  const importoValido = (v) => typeof v === "number" && isFinite(v) && Math.abs(v) < 1e12;
+  if (si != null && (typeof si !== "object" || Array.isArray(si) || !importoValido(si.cassa) || !importoValido(si.banca))) {
+    return json({ errore: "Saldi iniziali non validi" }, 400);
+  }
+  const saldiIniziali = si ? { cassa: si.cassa, banca: si.banca } : null;
   const categorie = body?.categorie && typeof body.categorie === "object" && !Array.isArray(body.categorie) ? body.categorie : null;
 
   const client = await db.pool.connect();
@@ -83,6 +90,13 @@ async function sync(req) {
         `INSERT INTO impostazioni (chiave, valore, updated_at) VALUES ('report', $1::jsonb, now())
          ON CONFLICT (chiave) DO UPDATE SET valore = EXCLUDED.valore, updated_at = now()`,
         [JSON.stringify(report)]
+      );
+    }
+    if (saldiIniziali) {
+      await client.query(
+        `INSERT INTO impostazioni (chiave, valore, updated_at) VALUES ('saldi_iniziali', $1::jsonb, now())
+         ON CONFLICT (chiave) DO UPDATE SET valore = EXCLUDED.valore, updated_at = now()`,
+        [JSON.stringify(saldiIniziali)]
       );
     }
     await client.query("COMMIT");

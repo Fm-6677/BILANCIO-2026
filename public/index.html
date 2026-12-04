@@ -1688,6 +1688,40 @@
         </section>
 
         <section class="page" id="pagina-report" data-page="report">
+        <div class="card">
+            <div class="card-head">
+                <h2><span class="ico">💼</span> Report investimenti <span class="badge-year">Tutti gli anni</span></h2>
+            </div>
+            <div class="summary">
+                <div class="stat i">
+                    <div class="lbl">Totale investito</div>
+                    <div class="val inv" id="invTotale">€ 0,00</div>
+                </div>
+                <div class="stat b">
+                    <div class="lbl">Acquisti registrati</div>
+                    <div class="val" id="invNumero">0</div>
+                </div>
+                <div class="stat y">
+                    <div class="lbl">Primo acquisto</div>
+                    <div class="val" id="invPrimo">—</div>
+                </div>
+                <div class="stat g">
+                    <div class="lbl">Media per anno</div>
+                    <div class="val" id="invMedia">€ 0,00</div>
+                </div>
+                <div class="stat p">
+                    <div class="lbl">Tipologia principale</div>
+                    <div class="val" id="invPrincipale">—</div>
+                </div>
+            </div>
+            <h3 class="sub-title">Investito per anno di acquisto</h3>
+            <div class="chart-box" id="graficoInvAnni"></div>
+            <h3 class="sub-title">Capitale investito cumulato</h3>
+            <div class="chart-box" id="graficoInvCumulato"></div>
+            <h3 class="sub-title">Ripartizione per tipologia</h3>
+            <div class="chart-box" id="graficoInvTipologia"></div>
+        </div>
+
         <div class="card half">
             <div class="card-head">
                 <h2><span class="ico">📈</span> Entrate, spese, risparmi e investimenti per mese <span class="badge-year" id="annoGrafico"></span></h2>
@@ -1729,6 +1763,9 @@
                         <option value="cat_investimento">Investimenti per tipologia</option>
                         <option value="pagamenti">Spese per metodo di pagamento</option>
                         <option value="anni">Confronto tra anni</option>
+                        <option value="inv_anni">Investimenti per anno di acquisto</option>
+                        <option value="inv_cumulato">Capitale investito cumulato</option>
+                        <option value="inv_tipologia_tutti">Investimenti per tipologia (tutti gli anni)</option>
                     </select>
                 </div>
                 <div class="field">
@@ -1836,6 +1873,9 @@
             var STORAGE_KEY = "bilancio_multi_v2";
             var ANNO_INIZIO = 2026;
             var ANNO_FINE = 2046;
+            // Gli investimenti possono avere una data di acquisto anche precedente (dal 2000)
+            var ANNO_INIZIO_INVESTIMENTI = 2000;
+            function annoMinimoPer(tipo) { return tipo === "investimento" ? ANNO_INIZIO_INVESTIMENTI : ANNO_INIZIO; }
             var annoCorrente = 2026;
             var tuttiMovimenti = [];
 
@@ -2423,6 +2463,7 @@
                 var importo = parseFloat(document.getElementById("giroImporto").value);
                 var descrizione = document.getElementById("giroDescrizione").value.trim();
                 if (!data) return mostraToast("Inserisci una data", true);
+                if (annoCorrente < ANNO_INIZIO) return mostraToast("Prima del " + ANNO_INIZIO + " si possono registrare solo investimenti", true);
                 if (data.indexOf(String(annoCorrente)) !== 0) return mostraToast("La data deve essere nel " + annoCorrente, true);
                 if (!importo || importo <= 0) return mostraToast("Importo non valido", true);
                 tuttiMovimenti.push({
@@ -2473,12 +2514,45 @@
                 } else if (!dataEl.value || dataEl.value.indexOf(String(annoCorrente)) !== 0) {
                     dataEl.value = annoCorrente + "-01-01";
                 }
-                dataEl.min = annoCorrente + "-01-01";
-                dataEl.max = annoCorrente + "-12-31";
+                aggiornaLimitiData();
                 var giroEl = document.getElementById("giroData");
-                giroEl.value = dataEl.value; giroEl.min = dataEl.min; giroEl.max = dataEl.max;
+                giroEl.value = dataEl.value; giroEl.min = annoCorrente + "-01-01"; giroEl.max = annoCorrente + "-12-31";
                 document.getElementById("annoConti").textContent = annoCorrente;
                 render();
+            }
+
+            // Limiti del campo data del form: anno selezionato, oppure dal 2000 in poi per gli investimenti
+            function aggiornaLimitiData() {
+                var dataEl = document.getElementById("data");
+                if (document.getElementById("tipo").value === "investimento") {
+                    dataEl.min = ANNO_INIZIO_INVESTIMENTI + "-01-01";
+                    dataEl.max = ANNO_FINE + "-12-31";
+                } else {
+                    dataEl.min = annoCorrente + "-01-01";
+                    dataEl.max = annoCorrente + "-12-31";
+                    if (dataEl.value && dataEl.value.indexOf(String(annoCorrente)) !== 0) {
+                        var d = new Date();
+                        var oggi = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+                        dataEl.value = oggi.indexOf(String(annoCorrente)) === 0 ? oggi : annoCorrente + "-01-01";
+                    }
+                }
+            }
+            // Selettore anni: dal 2026 al 2046, più gli anni precedenti che contengono movimenti (es. investimenti dal 2000)
+            function aggiornaSelettoreAnni() {
+                var sel = document.getElementById("anno");
+                var primo = ANNO_INIZIO;
+                tuttiMovimenti.forEach(function (m) {
+                    var y = m.data && parseInt(m.data.slice(0, 4), 10);
+                    if (y && y >= ANNO_INIZIO_INVESTIMENTI && y < primo) primo = y;
+                });
+                if (annoCorrente < primo) primo = annoCorrente;
+                if (sel.options.length && parseInt(sel.options[0].value, 10) === primo) { sel.value = annoCorrente; return; }
+                var opz = [];
+                for (var a = primo; a <= ANNO_FINE; a++) {
+                    opz.push('<option value="' + a + '"' + (a === annoCorrente ? ' selected' : '') + '>' + a + '</option>');
+                }
+                sel.innerHTML = opz.join("");
+                sel.value = annoCorrente;
             }
 
             function aggiornaCategorie() {
@@ -2500,7 +2574,14 @@
                 var importo = parseFloat(document.getElementById("importo").value);
 
                 if (!data) { return mostraToast("Inserisci una data", true); }
-                if (data.indexOf(String(annoCorrente)) !== 0) {
+                var annoData = parseInt(data.slice(0, 4), 10);
+                if (tipo === "investimento") {
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || annoData < ANNO_INIZIO_INVESTIMENTI || annoData > ANNO_FINE) {
+                        return mostraToast("La data di acquisto deve essere tra il " + ANNO_INIZIO_INVESTIMENTI + " e il " + ANNO_FINE, true);
+                    }
+                } else if (annoCorrente < ANNO_INIZIO) {
+                    return mostraToast("Prima del " + ANNO_INIZIO + " si possono registrare solo investimenti", true);
+                } else if (data.indexOf(String(annoCorrente)) !== 0) {
                     return mostraToast("La data deve essere nel " + annoCorrente, true);
                 }
                 if (!categoria) { return mostraToast("Seleziona una categoria", true); }
@@ -2516,7 +2597,7 @@
                 document.getElementById("descrizione").value = "";
                 document.getElementById("importo").value = "";
                 render();
-                mostraToast("Movimento aggiunto ✓");
+                mostraToast(annoData !== annoCorrente ? "Investimento aggiunto nel " + annoData + " ✓" : "Movimento aggiunto ✓");
             }
 
             function elimina(id) {
@@ -2536,6 +2617,7 @@
                 document.getElementById("movDlgInfo").textContent =
                     labelTipo(m.tipo) + " · " + (icona ? icona + " " : "") + m.categoria + (m.pagamento ? " · " + m.pagamento : "");
                 document.getElementById("movDlgData").value = m.data;
+                document.getElementById("movDlgData").min = annoMinimoPer(tipoNorm(m.tipo)) + "-01-01";
                 document.getElementById("movDlgImporto").value = m.importo;
                 document.getElementById("movDlgDescrizione").value = m.descrizione || "";
                 var selTipo = document.getElementById("movDlgTipo");
@@ -2586,8 +2668,8 @@
                 if (!categoria) { return mostraToast("Seleziona una categoria", true); }
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) { return mostraToast("Inserisci una data valida", true); }
                 var anno = parseInt(data.slice(0, 4), 10);
-                if (anno < ANNO_INIZIO || anno > ANNO_FINE) {
-                    return mostraToast("La data deve essere tra il " + ANNO_INIZIO + " e il " + ANNO_FINE, true);
+                if (anno < annoMinimoPer(tipo) || anno > ANNO_FINE) {
+                    return mostraToast((tipo === "investimento" ? "La data di acquisto" : "La data") + " deve essere tra il " + annoMinimoPer(tipo) + " e il " + ANNO_FINE, true);
                 }
                 if (!importo || importo <= 0 || !isFinite(importo)) { return mostraToast("Importo non valido", true); }
                 if (!pagamento) { return mostraToast("Seleziona un metodo di pagamento", true); }
@@ -2618,6 +2700,7 @@
             }
 
             function render() {
+                aggiornaSelettoreAnni();
                 renderTabella();
                 renderRiepilogo();
                 renderCategorie();
@@ -3210,10 +3293,30 @@
                 mensile: "Entrate, spese, risparmi e investimenti per mese", saldo_mensile: "Saldo mensile", saldo_progressivo: "Saldo progressivo",
                 cat_spesa: "Spese per categoria", cat_entrata: "Entrate per categoria", cat_risparmio: "Risparmi per categoria",
                 cat_investimento: "Investimenti per tipologia",
-                pagamenti: "Spese per metodo di pagamento", anni: "Confronto tra anni"
+                pagamenti: "Spese per metodo di pagamento", anni: "Confronto tra anni",
+                inv_anni: "Investimenti per anno di acquisto", inv_cumulato: "Capitale investito cumulato",
+                inv_tipologia_tutti: "Investimenti per tipologia (tutti gli anni)"
             };
             var NOMI_TIPO_GRAFICO = { barre: "Barre verticali", orizzontali: "Barre orizzontali", linee: "Linee", torta: "Ciambella" };
-            function fonteMensile(f) { return f === "mensile" || f === "saldo_mensile" || f === "saldo_progressivo" || f === "anni"; }
+            // Fonti che coprono tutti gli anni (nessun filtro per mese o per anno selezionato)
+            function fonteTuttiAnni(f) { return f === "anni" || f === "inv_anni" || f === "inv_cumulato" || f === "inv_tipologia_tutti"; }
+            function fonteMensile(f) { return f === "mensile" || f === "saldo_mensile" || f === "saldo_progressivo" || fonteTuttiAnni(f); }
+            function tuttiInvestimenti() {
+                return tuttiMovimenti.filter(function (m) { return m.tipo === "investimento" && m.data && parseInt(m.data.slice(0, 4), 10); });
+            }
+            // Totali investiti per anno, dal primo all'ultimo anno con acquisti (anni intermedi a zero)
+            function investimentiPerAnno() {
+                var somme = {}, primo = Infinity, ultimo = -Infinity;
+                tuttiInvestimenti().forEach(function (m) {
+                    var y = parseInt(m.data.slice(0, 4), 10);
+                    somme[y] = (somme[y] || 0) + m.importo;
+                    if (y < primo) primo = y;
+                    if (y > ultimo) ultimo = y;
+                });
+                var anni = [], valori = [];
+                for (var a = primo; a <= ultimo; a++) { anni.push(a); valori.push(somme[a] || 0); }
+                return { anni: anni, valori: valori };
+            }
 
             function datiReport(cfg) {
                 var anno = annoCorrente;
@@ -3247,6 +3350,11 @@
                         { nome: "Investimenti", colore: COLORI_TIPO.investimento, valori: tot.map(function (t) { return t.i; }) }
                     ] };
                 }
+                if (cfg.fonte === "inv_anni" || cfg.fonte === "inv_cumulato") {
+                    var pa = investimentiPerAnno(), cum = 0;
+                    var vals = cfg.fonte === "inv_anni" ? pa.valori : pa.valori.map(function (v) { cum += v; return cum; });
+                    return { etichette: pa.anni.map(String), serie: [{ nome: cfg.fonte === "inv_anni" ? "Investito" : "Capitale cumulato", colore: COLORI_TIPO.investimento, valori: vals }] };
+                }
                 // Categorie o metodi di pagamento: una voce per elemento, colore legato all'elemento (non al rango)
                 var voci = [], tipo;
                 if (cfg.fonte === "pagamenti") {
@@ -3260,7 +3368,8 @@
                         if (!voci.some(function (v) { return v.chiave === k; })) voci.push({ chiave: k, label: k === "—" ? "Non indicato" : k });
                     });
                 } else {
-                    tipo = cfg.fonte.slice(4);
+                    tipo = cfg.fonte === "inv_tipologia_tutti" ? "investimento" : cfg.fonte.slice(4);
+                    if (cfg.fonte === "inv_tipologia_tutti") lista = tuttiInvestimenti();
                     voci = categorieDi(tipo).map(function (c) { return { chiave: c.value, label: testoDa(c.label) }; });
                     lista = lista.filter(function (m) { return m.tipo === tipo; });
                     lista.forEach(function (m) {
@@ -3451,7 +3560,7 @@
             }
             function titoloReport(cfg) { return cfg.titolo || NOMI_FONTE[cfg.fonte] || "Report"; }
             function sottotitoloReport(cfg) {
-                var periodo = cfg.fonte === "anni" ? "Tutti gli anni" : (cfg.mese && !fonteMensile(cfg.fonte) ? MESI_ESTESI[parseInt(cfg.mese, 10) - 1] + " " : "") + annoCorrente;
+                var periodo = fonteTuttiAnni(cfg.fonte) ? "Tutti gli anni" : (cfg.mese && !fonteMensile(cfg.fonte) ? MESI_ESTESI[parseInt(cfg.mese, 10) - 1] + " " : "") + annoCorrente;
                 return periodo + " · " + (NOMI_TIPO_GRAFICO[cfg.tipo] || "");
             }
             function tabellaDati(d) {
@@ -3551,7 +3660,7 @@
             }
             function aggiornaPeriodiBuilder() {
                 var sel = document.getElementById("repMese"), v = sel.value, mensile = fonteMensile(document.getElementById("repFonte").value);
-                sel.innerHTML = '<option value="">' + (document.getElementById("repFonte").value === "anni" ? "Tutti gli anni" : "Tutto il " + annoCorrente) + '</option>' +
+                sel.innerHTML = '<option value="">' + (fonteTuttiAnni(document.getElementById("repFonte").value) ? "Tutti gli anni" : "Tutto il " + annoCorrente) + '</option>' +
                     (mensile ? "" : MESI_ESTESI.map(function (nome, i) { return '<option value="' + String(i + 1).padStart(2, "0") + '">' + nome + '</option>'; }).join(""));
                 sel.disabled = mensile;
                 sel.value = mensile ? "" : v;
@@ -3634,8 +3743,26 @@
                 });
                 disegna(document.getElementById("graficoSaldo"), { fonte: "saldo_progressivo", tipo: "linee" });
             }
+            function renderReportInvestimenti() {
+                var lista = tuttiInvestimenti(), pa = investimentiPerAnno();
+                var tot = lista.reduce(function (t, m) { return t + m.importo; }, 0);
+                var primo = lista.reduce(function (p, m) { return !p || m.data < p ? m.data : p; }, "");
+                var perCat = {};
+                lista.forEach(function (m) { perCat[m.categoria] = (perCat[m.categoria] || 0) + m.importo; });
+                var principale = Object.keys(perCat).sort(function (a, b) { return perCat[b] - perCat[a]; })[0];
+                document.getElementById("invTotale").textContent = fmt(tot);
+                document.getElementById("invNumero").textContent = lista.length;
+                document.getElementById("invPrimo").textContent = primo ? primo.split("-").reverse().join("/") : "—";
+                document.getElementById("invMedia").textContent = fmt(pa.anni.length ? tot / pa.anni.length : 0);
+                document.getElementById("invPrincipale").textContent = principale
+                    ? principale + " · " + fmtPerc(perCat[principale] / tot * 100) : "—";
+                disegna(document.getElementById("graficoInvAnni"), { fonte: "inv_anni", tipo: "barre" });
+                disegna(document.getElementById("graficoInvCumulato"), { fonte: "inv_cumulato", tipo: "linee" });
+                disegna(document.getElementById("graficoInvTipologia"), { fonte: "inv_tipologia_tutti", tipo: "torta" });
+            }
             function renderGraficiPagine() {
                 disegna(document.getElementById("graficoCategorie"), { fonte: "cat_spesa", tipo: "torta" });
+                renderReportInvestimenti();
                 var gp = document.getElementById("graficoPagamenti");
                 var r = svgDaConfig({ fonte: "pagamenti", tipo: "orizzontali", mese: periodoPagamenti }, false);
                 gp.innerHTML = r.errore ? "" : r.svg;
@@ -3702,14 +3829,10 @@
             }
 
             var selAnno = document.getElementById("anno");
-            var opzioni = [];
-            for (var a = ANNO_INIZIO; a <= ANNO_FINE; a++) {
-                opzioni.push('<option value="' + a + '"' + (a === annoCorrente ? ' selected' : '') + '>' + a + '</option>');
-            }
-            selAnno.innerHTML = opzioni.join("");
+            aggiornaSelettoreAnni();
 
             selAnno.addEventListener("change", function (e) { cambiaAnno(e.target.value); });
-            document.getElementById("tipo").addEventListener("change", aggiornaCategorie);
+            document.getElementById("tipo").addEventListener("change", function () { aggiornaCategorie(); aggiornaLimitiData(); });
             document.getElementById("btnAggiungi").addEventListener("click", aggiungi);
             document.getElementById("btnGirofondo").addEventListener("click", registraGirofondo);
             document.getElementById("btnSaldiIniziali").addEventListener("click", salvaSaldiIniziali);
@@ -3757,6 +3880,7 @@
             });
             document.getElementById("movDlgAnnulla").addEventListener("click", chiudiModificaMovimento);
             document.getElementById("movDlgTipo").addEventListener("change", function () {
+                document.getElementById("movDlgData").min = annoMinimoPer(document.getElementById("movDlgTipo").value) + "-01-01";
                 var cat = document.getElementById("movDlgCategoria").value;
                 aggiornaCategorieDialog(movInModifica && tipoNorm(movInModifica.tipo) === document.getElementById("movDlgTipo").value ? movInModifica.categoria : cat);
             });

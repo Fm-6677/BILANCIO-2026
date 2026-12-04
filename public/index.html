@@ -574,6 +574,11 @@
         .tipo-spesa { color: var(--terra-2); font-weight: 500 }
         .tipo-risparmio { color: var(--sage-2); font-weight: 500 }
         .tipo-investimento { color: var(--gold-2); font-weight: 500 }
+        .tipo-girofondo { color: var(--blue-2); font-weight: 500 }
+        .gir { color: var(--blue-2) }
+        .conti-summary { grid-template-columns: repeat(2, 1fr) }
+        .giro-form { margin-top: 22px }
+        .giro-form .row + .row { margin-top: 12px !important }
 
         .empty {
             text-align: center;
@@ -1459,6 +1464,10 @@
                         <option value="spesa">🔥 Spese</option>
                         <option value="risparmio">🌾 Risparmi</option>
                         <option value="investimento">📊 Investimenti</option>
+                        <optgroup label="Conto">
+                            <option value="cassa">💵 Cassa (contanti)</option>
+                            <option value="banca">🏦 Banca (altri metodi)</option>
+                        </optgroup>
                     </select>
                 </div>
                 <div class="field">
@@ -1496,6 +1505,52 @@
         </section>
 
         <section class="page" id="pagina-saldi" data-page="saldi">
+        <div class="card">
+            <div class="card-head">
+                <h2><span class="ico">🏦</span> Cassa e Banca <span class="badge-year" id="annoConti"></span></h2>
+            </div>
+            <div class="summary conti-summary">
+                <div class="stat y">
+                    <div class="lbl">💵 Saldo Cassa</div>
+                    <div class="val" id="saldoCassa">€ 0,00</div>
+                </div>
+                <div class="stat b">
+                    <div class="lbl">🏦 Saldo Banca</div>
+                    <div class="val" id="saldoBanca">€ 0,00</div>
+                </div>
+            </div>
+            <p class="filtri-info" style="margin-top:10px">Cassa = movimenti pagati in contanti, Banca = tutti gli altri metodi. Saldi complessivi a fine anno (entrate − spese ± girofondi).</p>
+            <div class="giro-form">
+                <h3 class="sub-title">⇄ Nuovo girofondo</h3>
+                <div class="row">
+                    <div class="field">
+                        <label for="giroDirezione">Direzione</label>
+                        <select id="giroDirezione">
+                            <option value="banca-cassa">🏦 Banca → 💵 Cassa (prelievo)</option>
+                            <option value="cassa-banca">💵 Cassa → 🏦 Banca (versamento)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="giroData">Data</label>
+                        <input type="date" id="giroData">
+                    </div>
+                    <div class="field">
+                        <label for="giroImporto">Importo</label>
+                        <input type="number" id="giroImporto" step="0.01" min="0" placeholder="0,00" inputmode="decimal">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="giroDescrizione">Descrizione · opzionale</label>
+                        <input type="text" id="giroDescrizione" placeholder="Es. prelievo bancomat" autocomplete="off">
+                    </div>
+                </div>
+                <button class="btn-full" id="btnGirofondo">Registra girofondo</button>
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-head">
                 <h2><span class="ico">⚖️</span> Saldi <span class="badge-year" id="annoSaldi"></span></h2>
@@ -2233,7 +2288,7 @@
             }
             function movimentiAnno(anno) {
                 return tuttiMovimenti.filter(function (m) {
-                    return m.data && m.data.indexOf(String(anno)) === 0;
+                    return !isGiro(m) && m.data && m.data.indexOf(String(anno)) === 0;
                 });
             }
 
@@ -2241,10 +2296,55 @@
                 return "€ " + n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             }
             function fmtPerc(n) { return n.toFixed(1).replace(".", ",") + "%"; }
-            function labelTipo(t) { return t === "entrata" ? "Entrata" : t === "spesa" ? "Spesa" : t === "investimento" ? "Investimento" : "Risparmio"; }
-            function classeTipo(t) { return t === "entrata" ? "tipo-entrata" : t === "spesa" ? "tipo-spesa" : t === "investimento" ? "tipo-investimento" : "tipo-risparmio"; }
-            function segnoTipo(t) { return t === "entrata" ? "+" : t === "spesa" ? "−" : "↗"; }
-            function coloreTipo(t) { return t === "entrata" ? "pos" : t === "spesa" ? "neg" : t === "investimento" ? "inv" : "sav"; }
+            function labelTipo(t) { return t === "entrata" ? "Entrata" : t === "spesa" ? "Spesa" : t === "investimento" ? "Investimento" : t === "girofondo" ? "Girofondo" : "Risparmio"; }
+            function classeTipo(t) { return t === "entrata" ? "tipo-entrata" : t === "spesa" ? "tipo-spesa" : t === "investimento" ? "tipo-investimento" : t === "girofondo" ? "tipo-girofondo" : "tipo-risparmio"; }
+            function segnoTipo(t) { return t === "entrata" ? "+" : t === "spesa" ? "−" : t === "girofondo" ? "⇄" : "↗"; }
+            function coloreTipo(t) { return t === "entrata" ? "pos" : t === "spesa" ? "neg" : t === "investimento" ? "inv" : t === "girofondo" ? "gir" : "sav"; }
+
+            // ===== Conti: Cassa (contanti) e Banca (tutti gli altri metodi) =====
+            var CONTI = { cassa: "💵 Cassa", banca: "🏦 Banca" };
+            function isGiro(m) { return m.tipo === "girofondo"; }
+            function isConto(v) { return v === "cassa" || v === "banca"; }
+            function contoDi(m) { return m.pagamento === "Contanti" ? "cassa" : "banca"; }
+            // Effetto di un movimento sul saldo del conto (coerente con il saldo: solo entrate, spese e girofondi)
+            function effettoSuConto(m, conto) {
+                if (isGiro(m)) return m.a === conto ? m.importo : m.da === conto ? -m.importo : 0;
+                if (contoDi(m) !== conto) return 0;
+                return m.tipo === "entrata" ? m.importo : m.tipo === "spesa" ? -m.importo : 0;
+            }
+            function saldoConto(conto, finoAnno) {
+                var tot = 0;
+                tuttiMovimenti.forEach(function (m) {
+                    if (!m.data || parseInt(m.data.slice(0, 4), 10) > finoAnno) return;
+                    tot += effettoSuConto(m, conto);
+                });
+                return tot;
+            }
+            function girofondiAnno(anno) {
+                return tuttiMovimenti.filter(function (m) {
+                    return isGiro(m) && m.data && m.data.indexOf(String(anno)) === 0;
+                });
+            }
+            function descrizioneGiro(m) { return (CONTI[m.da] || m.da) + " → " + (CONTI[m.a] || m.a); }
+            function registraGirofondo() {
+                var dir = document.getElementById("giroDirezione").value.split("-");
+                var data = document.getElementById("giroData").value;
+                var importo = parseFloat(document.getElementById("giroImporto").value);
+                var descrizione = document.getElementById("giroDescrizione").value.trim();
+                if (!data) return mostraToast("Inserisci una data", true);
+                if (data.indexOf(String(annoCorrente)) !== 0) return mostraToast("La data deve essere nel " + annoCorrente, true);
+                if (!importo || importo <= 0) return mostraToast("Importo non valido", true);
+                tuttiMovimenti.push({
+                    id: Date.now() + Math.random(),
+                    tipo: "girofondo", data: data, da: dir[0], a: dir[1],
+                    categoria: "Girofondo", descrizione: descrizione, importo: importo
+                });
+                salva();
+                document.getElementById("giroImporto").value = "";
+                document.getElementById("giroDescrizione").value = "";
+                render();
+                mostraToast("Girofondo registrato ✓");
+            }
             // Risparmi e investimenti sono indipendenti: il saldo considera solo entrate e spese
             function tipoNorm(t) { return t === "entrata" || t === "spesa" || t === "investimento" ? t : "risparmio"; }
             function escapeHtml(s) {
@@ -2284,6 +2384,9 @@
                 }
                 dataEl.min = annoCorrente + "-01-01";
                 dataEl.max = annoCorrente + "-12-31";
+                var giroEl = document.getElementById("giroData");
+                giroEl.value = dataEl.value; giroEl.min = dataEl.min; giroEl.max = dataEl.max;
+                document.getElementById("annoConti").textContent = annoCorrente;
                 render();
             }
 
@@ -2410,7 +2513,7 @@
             }
 
             function azzeraAnno() {
-                var lista = movimentiAnno(annoCorrente);
+                var lista = movimentiAnno(annoCorrente).concat(girofondiAnno(annoCorrente));
                 if (!lista.length) {
                     mostraToast("Nessun movimento nel " + annoCorrente, true);
                     return;
@@ -2449,13 +2552,16 @@
             }
 
             function passaFiltri(m) {
-                if (filtri.tipo && m.tipo !== filtri.tipo) return false;
+                if (isConto(filtri.tipo)) {
+                    if (isGiro(m) ? (m.da !== filtri.tipo && m.a !== filtri.tipo) : contoDi(m) !== filtri.tipo) return false;
+                } else if (filtri.tipo && m.tipo !== filtri.tipo) return false;
+                if (isGiro(m) && (filtri.categoria || filtri.pagamento)) return false;
                 if (filtri.categoria && (m.tipo + "|" + m.categoria) !== filtri.categoria) return false;
                 if (filtri.mese && m.data.slice(5, 7) !== filtri.mese) return false;
                 if (filtri.pagamento && (m.pagamento || "__nessuno__") !== filtri.pagamento) return false;
                 if (filtri.testo) {
                     var q = normalizza(filtri.testo);
-                    var testo = normalizza([m.descrizione, m.categoria, m.pagamento, labelTipo(m.tipo), fmt(m.importo)].join(" "));
+                    var testo = normalizza([m.descrizione, m.categoria, m.pagamento, labelTipo(m.tipo), isGiro(m) ? descrizioneGiro(m) : "", fmt(m.importo)].join(" "));
                     if (testo.indexOf(q) === -1) return false;
                 }
                 return true;
@@ -2470,7 +2576,8 @@
 
             function aggiornaOpzioniFiltri(lista) {
                 // Categorie: quelle definite + quelle usate nei movimenti dell'anno, raggruppate per tipo
-                var tipi = filtri.tipo ? [filtri.tipo] : TIPI_CAT;
+                var tipoSingolo = filtri.tipo && !isConto(filtri.tipo);
+                var tipi = tipoSingolo ? [filtri.tipo] : TIPI_CAT;
                 var gruppiHtml = tipi.map(function (t) {
                     var nomi = categorieDi(t).map(function (c) { return { value: c.value, label: c.label }; });
                     lista.forEach(function (m) {
@@ -2481,7 +2588,7 @@
                     var opts = nomi.map(function (n) {
                         return '<option value="' + escapeHtml(t + "|" + n.value) + '">' + n.label + '</option>';
                     }).join("");
-                    return filtri.tipo ? opts : '<optgroup label="' + labelTipo(t) + '">' + opts + '</optgroup>';
+                    return tipoSingolo ? opts : '<optgroup label="' + labelTipo(t) + '">' + opts + '</optgroup>';
                 }).join("");
                 filtri.categoria = impostaOpzioni(document.getElementById("filtroCategoria"),
                     '<option value="">Tutte</option>' + gruppiHtml, filtri.categoria);
@@ -2521,6 +2628,7 @@
                 if (!totale) { info.innerHTML = ""; return; }
                 var e = 0, s = 0, r = 0, inv = 0;
                 filtrati.forEach(function (m) {
+                    if (isGiro(m)) return;
                     if (m.tipo === "entrata") e += m.importo;
                     else if (m.tipo === "spesa") s += m.importo;
                     else if (m.tipo === "investimento") inv += m.importo;
@@ -2534,6 +2642,11 @@
                 if (s) tot.push('<span>Spese <b class="neg">' + fmt(s) + '</b></span>');
                 if (r) tot.push('<span>Risparmi <b class="sav">' + fmt(r) + '</b></span>');
                 if (inv) tot.push('<span>Investimenti <b class="inv">' + fmt(inv) + '</b></span>');
+                if (isConto(filtri.tipo)) {
+                    var sc = 0;
+                    filtrati.forEach(function (m) { sc += effettoSuConto(m, filtri.tipo); });
+                    tot.push('<span>Saldo ' + CONTI[filtri.tipo] + ' <b class="' + (sc >= 0 ? "pos" : "neg") + '">' + (sc < 0 ? "− " : "") + fmt(Math.abs(sc)) + '</b></span>');
+                }
                 info.innerHTML = '<span>' + conteggio + '</span>' +
                     (tot.length ? '<span class="tot">' + tot.join("") + '</span>' : "") +
                     '<span class="spacer"></span>' +
@@ -2544,7 +2657,15 @@
                 var foot = document.getElementById("footMov");
                 if (!lista.length) { foot.innerHTML = ""; return; }
                 var tot = { entrata: 0, spesa: 0, risparmio: 0, investimento: 0 }, n = { entrata: 0, spesa: 0, risparmio: 0, investimento: 0 };
+                var giroIn = 0, giroOut = 0, nGiroIn = 0, nGiroOut = 0;
                 lista.forEach(function (m) {
+                    if (isGiro(m)) {
+                        if (isConto(filtri.tipo)) {
+                            if (m.a === filtri.tipo) { giroIn += m.importo; nGiroIn++; }
+                            else { giroOut += m.importo; nGiroOut++; }
+                        }
+                        return;
+                    }
                     var t = tipoNorm(m.tipo);
                     tot[t] += m.importo;
                     n[t]++;
@@ -2565,6 +2686,13 @@
                     html += riga("tot-saldo", filtriAttivi() ? "Saldo filtrato (entrate − spese)" : "Saldo (entrate − spese)", n.entrata + n.spesa,
                         (saldo < 0 ? "− " : "") + fmt(Math.abs(saldo)), saldo >= 0 ? "pos" : "neg");
                 }
+                if (isConto(filtri.tipo)) {
+                    if (nGiroIn) html += riga("", "Girofondi in entrata", nGiroIn, "+ " + fmt(giroIn), "gir");
+                    if (nGiroOut) html += riga("", "Girofondi in uscita", nGiroOut, "− " + fmt(giroOut), "gir");
+                    var sc = tot.entrata - tot.spesa + giroIn - giroOut;
+                    html += riga("tot-saldo", "Saldo " + CONTI[filtri.tipo] + " (entrate − spese ± girofondi)", null,
+                        (sc < 0 ? "− " : "") + fmt(Math.abs(sc)), sc >= 0 ? "pos" : "neg");
+                }
                 foot.innerHTML = html;
             }
 
@@ -2577,8 +2705,9 @@
 
             function renderTabella() {
                 var body = document.getElementById("bodyMov");
-                var tuttiAnno = movimentiAnno(annoCorrente);
-                aggiornaOpzioniFiltri(tuttiAnno);
+                var normaliAnno = movimentiAnno(annoCorrente);
+                aggiornaOpzioniFiltri(normaliAnno);
+                var tuttiAnno = normaliAnno.concat(girofondiAnno(annoCorrente));
                 var ord = tuttiAnno.filter(passaFiltri).sort(function (a, b) { return b.data.localeCompare(a.data); });
                 renderInfoFiltri(ord, tuttiAnno.length);
                 renderTotaliTabella(ord);
@@ -2592,6 +2721,23 @@
                 }
                 body.innerHTML = ord.map(function (m) {
                     var p = m.data.split("-");
+                    if (isGiro(m)) {
+                        var segno = "⇄", colore = "gir";
+                        if (isConto(filtri.tipo)) { segno = m.a === filtri.tipo ? "+" : "−"; colore = m.a === filtri.tipo ? "pos" : "neg"; }
+                        return '<tr>' +
+                            '<td class="c-data">' + p[2] + '/' + p[1] + '/' + p[0] + '</td>' +
+                            '<td class="c-tipo tipo-girofondo">Gir</td>' +
+                            '<td class="c-cat">' + escapeHtml("⇄ " + descrizioneGiro(m)) + '</td>' +
+                            (m.descrizione
+                                ? '<td class="desc" title="' + escapeHtml(m.descrizione) + '">' + escapeHtml(m.descrizione) + '</td>'
+                                : '<td class="desc desc-empty">—</td>') +
+                            '<td class="c-pag"><span class="pay-badge">Girofondo</span></td>' +
+                            '<td class="num ' + colore + '">' + segno + ' ' + fmt(m.importo) + '</td>' +
+                            '<td class="mov-actions">' +
+                            '<button class="btn-del btn-del-mov" data-id="' + m.id + '" title="Elimina girofondo" aria-label="Elimina girofondo">✕</button>' +
+                            '</td>' +
+                            '</tr>';
+                    }
                     return '<tr>' +
                         '<td class="c-data">' + p[2] + '/' + p[1] + '/' + p[0] + '</td>' +
                         '<td class="c-tipo ' + classeTipo(m.tipo) + '">' + labelTipo(m.tipo).slice(0, 3) + '</td>' +
@@ -2869,7 +3015,7 @@
                 var body = document.getElementById("bodyAnni");
                 var anniConDati = {};
                 tuttiMovimenti.forEach(function (m) {
-                    if (m.data) {
+                    if (m.data && !isGiro(m)) {
                         var a = parseInt(m.data.split("-")[0], 10);
                         if (a) anniConDati[a] = true;
                     }
@@ -2930,7 +3076,7 @@
             }
             function anniConDati() {
                 var a = {};
-                tuttiMovimenti.forEach(function (m) { var y = m.data && parseInt(m.data.slice(0, 4), 10); if (y) a[y] = true; });
+                tuttiMovimenti.forEach(function (m) { var y = !isGiro(m) && m.data && parseInt(m.data.slice(0, 4), 10); if (y) a[y] = true; });
                 return Object.keys(a).map(Number).sort(function (x, y) { return x - y; });
             }
             function fmtBreve(n) {
@@ -3374,6 +3520,8 @@
                 imposta("saldoComplessivo", riporto + saldo);
                 document.getElementById("risparmiAccumulati").textContent = fmt(risp);
                 document.getElementById("investimentiAccumulati").textContent = fmt(inv);
+                imposta("saldoCassa", saldoConto("cassa", annoCorrente));
+                imposta("saldoBanca", saldoConto("banca", annoCorrente));
                 disegna(document.getElementById("graficoSaldo"), { fonte: "saldo_progressivo", tipo: "linee" });
             }
             function renderGraficiPagine() {
@@ -3426,6 +3574,9 @@
                 lista.slice().sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
                     righe.push([m.data, labelTipo(m.tipo), m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2)]);
                 });
+                girofondiAnno(annoCorrente).sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
+                    righe.push([m.data, "Girofondo", descrizioneGiro(m), "", m.descrizione || "", m.importo.toFixed(2)]);
+                });
                 scaricaCSV(righe, "bilancio_" + annoCorrente + ".csv");
                 mostraToast("CSV " + annoCorrente + " scaricato");
             }
@@ -3434,7 +3585,7 @@
                 if (!tuttiMovimenti.length) return mostraToast("Nessun dato", true);
                 var righe = [["Anno", "Data", "Tipo", "Categoria", "Metodo pagamento", "Descrizione", "Importo"]];
                 tuttiMovimenti.slice().sort(function (a, b) { return a.data.localeCompare(b.data); }).forEach(function (m) {
-                    righe.push([m.data.split("-")[0], m.data, labelTipo(m.tipo), m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2)]);
+                    righe.push([m.data.split("-")[0], m.data, labelTipo(m.tipo), isGiro(m) ? descrizioneGiro(m) : m.categoria, m.pagamento || "", m.descrizione || "", m.importo.toFixed(2)]);
                 });
                 scaricaCSV(righe, "bilancio_tutti_anni.csv");
                 mostraToast("CSV completo scaricato");
@@ -3450,6 +3601,7 @@
             selAnno.addEventListener("change", function (e) { cambiaAnno(e.target.value); });
             document.getElementById("tipo").addEventListener("change", aggiornaCategorie);
             document.getElementById("btnAggiungi").addEventListener("click", aggiungi);
+            document.getElementById("btnGirofondo").addEventListener("click", registraGirofondo);
             document.getElementById("btnAggiungiCat").addEventListener("click", aggiungiCategoria);
             document.getElementById("nuovaCatNome").addEventListener("keypress", function (ev) {
                 if (ev.key === "Enter") aggiungiCategoria();

@@ -59,10 +59,11 @@ async function sync(req) {
   if (report && (report.length > MAX_REPORT || !report.every(reportValido))) return json({ errore: "Report non validi" }, 400);
   const si = body?.saldiIniziali;
   const importoValido = (v) => typeof v === "number" && isFinite(v) && Math.abs(v) < 1e12;
-  if (si != null && (typeof si !== "object" || Array.isArray(si) || !importoValido(si.cassa) || !importoValido(si.banca))) {
+  if (si != null && (typeof si !== "object" || Array.isArray(si) || !importoValido(si.cassa) || !importoValido(si.banca) ||
+      (si.salvadanaio !== undefined && !importoValido(si.salvadanaio)))) {
     return json({ errore: "Saldi iniziali non validi" }, 400);
   }
-  const saldiIniziali = si ? { cassa: si.cassa, banca: si.banca } : null;
+  const saldiIniziali = si ? { cassa: si.cassa, banca: si.banca, salvadanaio: si.salvadanaio || 0 } : null;
   const categorie = body?.categorie && typeof body.categorie === "object" && !Array.isArray(body.categorie) ? body.categorie : null;
 
   const client = await db.pool.connect();

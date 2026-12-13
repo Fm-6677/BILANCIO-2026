@@ -576,8 +576,14 @@
         .tipo-investimento { color: var(--gold-2); font-weight: 500 }
         .tipo-girofondo { color: var(--blue-2); font-weight: 500 }
         .gir { color: var(--blue-2) }
-        .conti-summary { grid-template-columns: repeat(3, 1fr) }
+        .conti-summary { grid-template-columns: repeat(4, 1fr) }
+        @media (max-width: 900px) { .conti-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
         @media (max-width: 560px) { .conti-summary { grid-template-columns: 1fr } }
+        .stat.cliccabile { cursor: pointer; outline: none }
+        .stat.cliccabile:focus-visible { box-shadow: inset 0 0 0 2px var(--blue-2) }
+        .stat.cliccabile .vedi { display: block; margin-top: 8px; font-size: .7rem; color: var(--muted); letter-spacing: .04em }
+        .stat.cliccabile:hover .vedi { color: var(--text) }
+        .stat .val.neutro { color: var(--text) }
         .giro-form { margin-top: 22px }
         .giro-form .row + .row { margin-top: 12px !important }
 
@@ -1529,7 +1535,7 @@
                         <option value="investimento">📊 Investimenti</option>
                         <optgroup label="Conto">
                             <option value="cassa">💵 Cassa (contanti)</option>
-                            <option value="banca">🏦 Banca (altri metodi)</option>
+                            <option value="banca">🏦 Banca (altri metodi, esclusa carta di credito)</option>
                             <option value="salvadanaio">🐷 Salvadanaio (risparmi in contanti)</option>
                         </optgroup>
                     </select>
@@ -1641,20 +1647,28 @@
                 <h2><span class="ico">🏦</span> Cassa, Banca e Salvadanaio <span class="badge-year" id="annoConti"></span></h2>
             </div>
             <div class="summary conti-summary">
-                <div class="stat y">
+                <div class="stat y cliccabile" role="button" tabindex="0" data-estratto="cassa" title="Apri l'estratto della Cassa">
                     <div class="lbl">💵 Saldo Cassa</div>
                     <div class="val" id="saldoCassa">€ 0,00</div>
+                    <span class="vedi">Vedi estratto →</span>
                 </div>
-                <div class="stat b">
+                <div class="stat b cliccabile" role="button" tabindex="0" data-estratto="banca" title="Apri l'estratto della Banca">
                     <div class="lbl">🏦 Saldo Banca</div>
                     <div class="val" id="saldoBanca">€ 0,00</div>
+                    <span class="vedi">Vedi estratto →</span>
                 </div>
-                <div class="stat p">
+                <div class="stat p cliccabile" role="button" tabindex="0" data-estratto="salvadanaio" title="Apri l'estratto del Salvadanaio">
                     <div class="lbl">🐷 Salvadanaio</div>
                     <div class="val" id="saldoSalvadanaio">€ 0,00</div>
+                    <span class="vedi">Vedi estratto →</span>
+                </div>
+                <div class="stat r cliccabile" role="button" tabindex="0" data-estratto="carta" title="Apri i movimenti con carta di credito">
+                    <div class="lbl">💳 Carta di credito · anno</div>
+                    <div class="val neutro" id="totaleCartaCredito">€ 0,00</div>
+                    <span class="vedi">Vedi movimenti →</span>
                 </div>
             </div>
-            <p class="filtri-info" style="margin-top:10px">Cassa = movimenti pagati in contanti, Banca = tutti gli altri metodi. I risparmi pagati in contanti escono dalla Cassa e vanno nel Salvadanaio. Saldi complessivi a fine anno (saldo iniziale + entrate − spese − risparmi in contanti ± girofondi).</p>
+            <p class="filtri-info" style="margin-top:10px">Cassa = movimenti pagati in contanti, Banca = tutti gli altri metodi tranne la carta di credito. I pagamenti con carta di credito non vengono addebitati in banca: restano solo come dato (il riquadro mostra le spese con carta dell'anno). Clicca su un riquadro per vedere il suo estratto. I risparmi pagati in contanti escono dalla Cassa e vanno nel Salvadanaio. Saldi complessivi a fine anno (saldo iniziale + entrate − spese − risparmi in contanti ± girofondi).</p>
             <div class="giro-form">
                 <h3 class="sub-title">🏁 Saldi iniziali</h3>
                 <p class="filtri-info" style="margin:0 0 10px">Quanto avevi in cassa, in banca e nel salvadanaio prima del primo movimento registrato. Si sommano ai saldi e al riporto degli anni precedenti.</p>
@@ -2570,7 +2584,13 @@
             var CONTI = { cassa: "💵 Cassa", banca: "🏦 Banca", salvadanaio: "🐷 Salvadanaio" };
             function isGiro(m) { return m.tipo === "girofondo"; }
             function isConto(v) { return v === "cassa" || v === "banca" || v === "salvadanaio"; }
-            function contoDi(m) { return m.pagamento === "Contanti" ? "cassa" : "banca"; }
+            // I pagamenti con carta di credito non toccano nessun conto: restano solo come dato
+            var PAGAMENTO_CARTA_CREDITO = "Carta di Credito";
+            function contoDi(m) {
+                if (m.pagamento === "Contanti") return "cassa";
+                if (m.pagamento === PAGAMENTO_CARTA_CREDITO) return null;
+                return "banca";
+            }
             function isRisparmioContanti(m) { return m.tipo === "risparmio" && m.pagamento === "Contanti"; }
             // Conti toccati da un movimento (un risparmio in contanti passa dalla Cassa al Salvadanaio)
             function tocca(m, conto) {
@@ -3121,6 +3141,18 @@
                 document.getElementById("filtroTesto").value = "";
                 document.getElementById("filtroTipo").value = "";
                 renderTabella();
+            }
+
+            // Dai Saldi: apre i Movimenti filtrati sul conto (estratto) o sulla carta di credito
+            function apriEstratto(voce) {
+                filtri = { testo: "", tipo: "", categoria: "", mese: "", pagamento: "" };
+                if (voce === "carta") filtri.pagamento = PAGAMENTO_CARTA_CREDITO;
+                else filtri.tipo = voce;
+                document.getElementById("filtroTesto").value = "";
+                document.getElementById("filtroTipo").value = filtri.tipo;
+                renderTabella();
+                if (location.hash !== "#movimenti") location.hash = "movimenti";
+                else window.scrollTo(0, 0);
             }
 
             function renderTabella() {
@@ -4171,6 +4203,12 @@
                 imposta("saldoCassa", saldoConto("cassa", annoCorrente));
                 imposta("saldoBanca", saldoConto("banca", annoCorrente));
                 imposta("saldoSalvadanaio", saldoConto("salvadanaio", annoCorrente));
+                var carta = 0;
+                movimentiAnno(annoCorrente).forEach(function (m) {
+                    if (isGiro(m) || m.pagamento !== PAGAMENTO_CARTA_CREDITO) return;
+                    carta += m.tipo === "entrata" ? -m.importo : m.importo;
+                });
+                document.getElementById("totaleCartaCredito").textContent = fmt(carta);
                 [["inizialeCassa", "cassa"], ["inizialeBanca", "banca"], ["inizialeSalvadanaio", "salvadanaio"]].forEach(function (x) {
                     var el = document.getElementById(x[0]);
                     if (document.activeElement !== el) el.value = saldiIniziali[x[1]] ? saldiIniziali[x[1]].toFixed(2) : "";
@@ -4352,6 +4390,12 @@
                 if (b.getAttribute("data-azione") === "elimina") return eliminaReport(id);
                 var r = reportSalvati.filter(function (x) { return x.id === id; })[0];
                 if (r) scaricaPNG(r);
+            });
+            Array.prototype.forEach.call(document.querySelectorAll("[data-estratto]"), function (el) {
+                el.addEventListener("click", function () { apriEstratto(el.getAttribute("data-estratto")); });
+                el.addEventListener("keydown", function (ev) {
+                    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); apriEstratto(el.getAttribute("data-estratto")); }
+                });
             });
             window.addEventListener("hashchange", function () { mostraPagina(); window.scrollTo(0, 0); });
             document.getElementById("filtroTesto").addEventListener("input", function (ev) {

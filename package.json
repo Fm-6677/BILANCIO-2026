@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@netlify/database": "^2.0.3"
+    "@netlify/database": "^2.0.3",
+    "@netlify/identity": "^2.0.1"
+  },
+  "scripts": {
+    "bundle:auth": "npx --yes esbuild@0.25 src/auth.js --bundle --minify --format=iife --target=es2020 --outfile=public/auth.js"
   }
 }

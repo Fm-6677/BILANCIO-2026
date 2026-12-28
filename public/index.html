@@ -167,6 +167,24 @@
         }
         .sync-stato.in-corso::before { background: var(--gold); }
         .sync-stato.offline::before { background: var(--terra); }
+        body.bloccato > .container { display: none }
+        body:not(.bloccato) > .accesso { display: none }
+        .accesso { max-width: 420px; margin: 6vh auto 0 }
+        .accesso .brand { justify-content: center; margin-bottom: 32px }
+        .accesso form { display: flex; flex-direction: column; gap: 18px }
+        .accesso form[hidden], .accesso .field[hidden], .accesso .link-accesso[hidden] { display: none }
+        .accesso h2 { margin: 0 }
+        .accesso .hint { font-size: .85rem; color: var(--text-2); margin: 0 }
+        .accesso .msg { font-size: .85rem; margin: 0; color: var(--green-2) }
+        .accesso .msg.errore { color: var(--terra-2) }
+        .accesso .msg:empty { display: none }
+        .accesso .btn-full { margin-top: 4px }
+        .accesso button:disabled { opacity: .6; cursor: wait }
+        .link-accesso {
+            background: none; border: 0; padding: 6px 0; color: var(--green-2); font-size: .85rem;
+            text-transform: none; letter-spacing: 0; text-decoration: underline; text-underline-offset: 3px;
+        }
+        .link-accesso:hover { background: none; color: var(--text) }
         .topbar-dx { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
 
         .year-picker {
@@ -1328,7 +1346,37 @@
     </style>
 </head>
 
-<body>
+<body class="bloccato">
+    <main class="accesso">
+        <div class="brand">
+            <div class="brand-mark">🌿</div>
+            <h1>Bilancio</h1>
+        </div>
+        <div class="card">
+            <p class="hint" id="accAttesa" role="status">Verifica dell'accesso…</p>
+            <form id="accForm" hidden>
+                <h2 id="accTitolo">Accedi</h2>
+                <p class="hint" id="accHint"></p>
+                <div class="field" id="accEmailWrap">
+                    <label for="accEmail">Email</label>
+                    <input type="email" id="accEmail" autocomplete="username" required>
+                </div>
+                <div class="field" id="accPasswordWrap">
+                    <label for="accPassword">Password</label>
+                    <input type="password" id="accPassword" autocomplete="current-password" required>
+                </div>
+                <div class="field" id="accConfermaWrap">
+                    <label for="accConferma">Ripeti la password</label>
+                    <input type="password" id="accConferma" autocomplete="new-password" required>
+                </div>
+                <p class="msg" id="accMsg" role="alert"></p>
+                <button type="submit" class="btn-full" id="accInvia">Accedi</button>
+                <button type="button" class="link-accesso" data-modo="recupera">Password dimenticata?</button>
+                <button type="button" class="link-accesso" data-modo="crea">Primo accesso? Crea la password</button>
+                <button type="button" class="link-accesso" data-modo="accedi">Torna all'accesso</button>
+            </form>
+        </div>
+    </main>
     <div class="container">
         <div class="topbar">
             <div class="brand">
@@ -1344,6 +1392,7 @@
                 <label for="anno">Anno</label>
                 <select id="anno"></select>
             </div>
+            <button type="button" class="btn-ghost btn-sm" id="btnEsci">Esci</button>
             </div>
         </div>
 
@@ -2058,6 +2107,21 @@
             </form>
         </dialog>
 
+        <dialog class="cat-dialog" id="giroDialog">
+            <form method="dialog" id="giroDialogForm">
+                <h3><span class="preview">⇄</span> Modifica data girofondo</h3>
+                <p class="hint" id="giroDlgInfo"></p>
+                <div class="field">
+                    <label for="giroDlgData">Data</label>
+                    <input type="date" id="giroDlgData" min="2026-01-01" max="2046-12-31" required>
+                </div>
+                <div class="actions">
+                    <button type="button" class="btn-ghost" id="giroDlgAnnulla">Annulla</button>
+                    <button type="submit">Salva data</button>
+                </div>
+            </form>
+        </dialog>
+
         <div class="footer">
             Dati <strong>sincronizzati</strong> nel database · disponibili anche offline sul dispositivo
         </div>
@@ -2065,6 +2129,7 @@
 
     <div class="toast" id="toast"></div>
 
+    <script src="/auth.js"></script>
     <script>
         (function () {
             "use strict";
@@ -2413,6 +2478,7 @@
             }
             function dialogAperto() {
                 return document.getElementById("movDialog").hasAttribute("open") ||
+                    document.getElementById("giroDialog").hasAttribute("open") ||
                     document.getElementById("catDialog").hasAttribute("open");
             }
             // Unisce le categorie del dispositivo a quelle del server (solo al primo allineamento)
@@ -2504,13 +2570,17 @@
                 syncTimerInvio = setTimeout(sincronizza, 300);
             }
             function richiesta(url, opzioni) {
-                return fetch(url, opzioni).then(function (r) {
+                return Auth.rinnova().catch(function () { /* decide la risposta del server */ }).then(function () {
+                    return fetch(url, opzioni);
+                }).then(function (r) {
+                    if (r.status === 401 || r.status === 403) sessioneTerminata(r.status);
                     if (!r.ok) throw new Error("HTTP " + r.status);
                     return r.json();
                 });
             }
             // Invia le modifiche in attesa e/o scarica gli aggiornamenti dagli altri dispositivi
             function sincronizza() {
+                if (!autenticato) return;
                 if (syncInCorso) { syncRipeti = true; return; }
                 // Non sovrascrivere i dati mentre l'utente sta modificando in un dialog
                 if (syncPronto && dialogAperto() && codaVuota(inAttesa)) return;
@@ -2682,6 +2752,36 @@
                 document.getElementById("giroDescrizione").value = "";
                 render();
                 mostraToast("Girofondo registrato ✓");
+            }
+            /* ---------- Dialog: modifica data girofondo ---------- */
+            var giroInModifica = null; // id del girofondo aperto
+            function trovaGirofondo(id) {
+                return tuttiMovimenti.filter(function (x) { return x.id === id && isGiro(x); })[0];
+            }
+            function apriModificaGirofondo(id) {
+                var m = trovaGirofondo(id);
+                if (!m) return;
+                giroInModifica = id;
+                document.getElementById("giroDlgInfo").textContent =
+                    descrizioneGiro(m) + " · " + fmt(m.importo) + (m.descrizione ? " · " + m.descrizione : "");
+                document.getElementById("giroDlgData").value = m.data;
+                document.getElementById("giroDialog").showModal();
+                document.getElementById("giroDlgData").focus();
+            }
+            function salvaDataGirofondo() {
+                var m = trovaGirofondo(giroInModifica);
+                if (!m) return;
+                var data = document.getElementById("giroDlgData").value;
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return mostraToast("Inserisci una data valida", true);
+                var anno = parseInt(data.slice(0, 4), 10);
+                if (anno < ANNO_INIZIO || anno > ANNO_FINE) {
+                    return mostraToast("La data deve essere tra il " + ANNO_INIZIO + " e il " + ANNO_FINE, true);
+                }
+                m.data = data;
+                salva();
+                document.getElementById("giroDialog").close();
+                render();
+                mostraToast(anno !== annoCorrente ? "Girofondo spostato nel " + anno + " ✓" : "Data del girofondo aggiornata ✓");
             }
             // Risparmi e investimenti sono indipendenti: il saldo considera solo entrate e spese
             function tipoNorm(t) { return t === "entrata" || t === "spesa" || t === "investimento" ? t : "risparmio"; }
@@ -3189,6 +3289,7 @@
                             '<td class="c-pag"><span class="pay-badge">Girofondo</span></td>' +
                             '<td class="num ' + colore + '">' + segno + ' ' + fmt(m.importo) + '</td>' +
                             '<td class="mov-actions">' +
+                            '<button class="btn-del btn-edit-mov" data-giro="1" data-id="' + m.id + '" title="Modifica data girofondo" aria-label="Modifica data girofondo">✎</button>' +
                             '<button class="btn-del btn-del-mov" data-id="' + m.id + '" title="Elimina girofondo" aria-label="Elimina girofondo">✕</button>' +
                             '</td>' +
                             '</tr>';
@@ -3215,7 +3316,9 @@
                 });
                 body.querySelectorAll('.btn-edit-mov').forEach(function (btn) {
                     btn.addEventListener('click', function () {
-                        apriModificaMovimento(parseFloat(btn.getAttribute('data-id')));
+                        var id = parseFloat(btn.getAttribute('data-id'));
+                        if (btn.hasAttribute('data-giro')) apriModificaGirofondo(id);
+                        else apriModificaMovimento(id);
                     });
                 });
             }
@@ -4368,6 +4471,12 @@
                 aggiornaCampiFineDialog();
             });
             document.getElementById("movDialog").addEventListener("close", function () { movInModifica = null; });
+            document.getElementById("giroDialogForm").addEventListener("submit", function (ev) {
+                ev.preventDefault();
+                salvaDataGirofondo();
+            });
+            document.getElementById("giroDlgAnnulla").addEventListener("click", function () { document.getElementById("giroDialog").close(); });
+            document.getElementById("giroDialog").addEventListener("close", function () { giroInModifica = null; setTimeout(sincronizza, 0); });
             document.getElementById("btnExport").addEventListener("click", esportaAnnoCorrente);
             document.getElementById("btnExportTutti").addEventListener("click", esportaTutti);
             document.getElementById("btnReset").addEventListener("click", azzeraAnno);
@@ -4397,7 +4506,7 @@
                     if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); apriEstratto(el.getAttribute("data-estratto")); }
                 });
             });
-            window.addEventListener("hashchange", function () { mostraPagina(); window.scrollTo(0, 0); });
+            window.addEventListener("hashchange", function () { if (!avviato) return; mostraPagina(); window.scrollTo(0, 0); });
             document.getElementById("filtroTesto").addEventListener("input", function (ev) {
                 filtri.testo = ev.target.value.trim();
                 renderTabella();
@@ -4437,32 +4546,171 @@
                 if (ev.key === "Enter") aggiungi();
             });
 
-            var haCategorieLocali = !!(localStorage.getItem(CAT_STORAGE_KEY) || localStorage.getItem(CAT_STORAGE_KEY_V1));
-            carica();
-            caricaCategorieCustom();
-            caricaReport();
-            caricaSaldiIniziali();
-            caricaInAttesa();
-            aggiornaIstantanea();
-            aggiornaCategorie();
-            var annoOggi = new Date().getFullYear();
-            if (annoOggi >= ANNO_INIZIO && annoOggi <= ANNO_FINE) {
-                annoCorrente = annoOggi;
-            } else {
-                annoCorrente = ANNO_INIZIO;
+            /* ---------- Accesso con email e password ---------- */
+            var Auth = window.BilancioAuth;
+            var autenticato = false;
+            var modoAccesso = "accedi", tokenInvito = null;
+            var MODI_ACCESSO = {
+                accedi: { titolo: "Accedi", invia: "Accedi", hint: "", campi: ["Email", "Password"], link: ["recupera", "crea"] },
+                crea: { titolo: "Crea la password", invia: "Crea accesso", hint: "Usa l'email del titolare: riceverai un messaggio con il link di conferma.", campi: ["Email", "Password", "Conferma"], link: ["accedi"] },
+                recupera: { titolo: "Recupera la password", invia: "Invia il link", hint: "Riceverai un'email con il link per scegliere una nuova password.", campi: ["Email"], link: ["accedi"] },
+                nuova: { titolo: "Nuova password", invia: "Salva la password", hint: "Scegli la nuova password per il tuo account.", campi: ["Password", "Conferma"], link: [] }
+            };
+            function msgAccesso(testo, errore) {
+                var el = document.getElementById("accMsg");
+                el.textContent = testo || "";
+                el.className = "msg" + (errore ? " errore" : "");
             }
-            selAnno.value = annoCorrente;
-            mostraPagina();
-            cambiaAnno(annoCorrente);
+            function mostraAccesso(modo, testo, errore) {
+                var c = MODI_ACCESSO[modo];
+                modoAccesso = modo;
+                Array.prototype.forEach.call(document.querySelectorAll("dialog[open]"), function (d) { d.close(); });
+                document.body.classList.add("bloccato");
+                document.getElementById("accAttesa").hidden = true;
+                document.getElementById("accForm").hidden = false;
+                document.getElementById("accTitolo").textContent = c.titolo;
+                document.getElementById("accInvia").textContent = c.invia;
+                document.getElementById("accHint").textContent = c.hint;
+                document.getElementById("accHint").hidden = !c.hint;
+                ["Email", "Password", "Conferma"].forEach(function (n) {
+                    var attivo = c.campi.indexOf(n) !== -1, campo = document.getElementById("acc" + n);
+                    document.getElementById("acc" + n + "Wrap").hidden = !attivo;
+                    campo.disabled = !attivo;
+                    if (n !== "Email") campo.value = "";
+                });
+                document.getElementById("accPassword").autocomplete = modo === "accedi" ? "current-password" : "new-password";
+                Array.prototype.forEach.call(document.querySelectorAll(".link-accesso"), function (b) {
+                    b.hidden = c.link.indexOf(b.getAttribute("data-modo")) === -1;
+                });
+                msgAccesso(testo, errore);
+                document.getElementById("acc" + c.campi[0]).focus();
+            }
+            // Il server ha rifiutato la sessione: le modifiche in attesa restano sul dispositivo fino al nuovo accesso
+            function sessioneTerminata(stato) {
+                if (!autenticato) return;
+                autenticato = false;
+                if (stato === 403) Auth.esci();
+                mostraAccesso("accedi", stato === 403 ? "Questo account non è autorizzato." : "Sessione scaduta: accedi di nuovo.", true);
+            }
+            function entra() {
+                autenticato = true;
+                document.body.classList.remove("bloccato");
+                if (!avviato) avviaApp(); else sincronizza();
+            }
+            // Dopo un nuovo accesso chiede al server se l'account è quello del titolare
+            function verificaEdEntra() {
+                return fetch("/api/accesso", { cache: "no-store" }).then(function (r) {
+                    if (r.ok) return entra();
+                    return Auth.esci().then(function () {
+                        mostraAccesso("accedi", r.status === 403 ? "Questo account non è autorizzato."
+                            : r.status === 401 ? "Accesso non riuscito: riprova."
+                            : "Il servizio di accesso non è disponibile. Riprova tra poco.", true);
+                    });
+                });
+            }
+            function testoErroreAccesso(e) {
+                var stato = Auth.stato(e), testo = String(e && e.message || "");
+                if (navigator.onLine === false) return "Sei offline: serve una connessione per accedere.";
+                if (/not confirmed/i.test(testo)) return "Email non ancora confermata: apri il link che hai ricevuto.";
+                if (stato === 429) return "Troppi tentativi: controlla l'email già ricevuta o riprova tra qualche minuto.";
+                if (modoAccesso === "accedi" && (stato === 400 || stato === 401 || /invalid|no user/i.test(testo))) return "Email o password non corretti.";
+                if (modoAccesso === "crea" && /already/i.test(testo)) return "Questo account esiste già: accedi o recupera la password.";
+                if (stato === 403) return "Registrazione non consentita.";
+                return "Operazione non riuscita. Riprova.";
+            }
+            function inviaAccesso() {
+                var email = document.getElementById("accEmail").value.trim();
+                var password = document.getElementById("accPassword").value;
+                if (modoAccesso === "crea" || modoAccesso === "nuova") {
+                    if (password.length < 10) return msgAccesso("La password deve avere almeno 10 caratteri.", true);
+                    if (password !== document.getElementById("accConferma").value) return msgAccesso("Le due password non coincidono.", true);
+                }
+                var btn = document.getElementById("accInvia"), p;
+                btn.disabled = true;
+                msgAccesso("");
+                if (modoAccesso === "accedi") {
+                    p = Auth.accedi(email, password).then(verificaEdEntra);
+                } else if (modoAccesso === "crea") {
+                    p = Auth.registra(email, password).then(function (u) {
+                        if (u.confirmedAt) return verificaEdEntra();
+                        mostraAccesso("accedi", "Controlla la tua email e apri il link di conferma, poi accedi.");
+                    });
+                } else if (modoAccesso === "recupera") {
+                    p = Auth.recupera(email).catch(function (e) {
+                        if (Auth.stato(e) !== 404) throw e; // non rivela se l'account esiste
+                    }).then(function () {
+                        mostraAccesso("accedi", "Se l'account esiste, riceverai un'email con il link per la nuova password.");
+                    });
+                } else {
+                    p = (tokenInvito ? Auth.accettaInvito(tokenInvito, password) : Auth.nuovaPassword(password)).then(function () {
+                        tokenInvito = null;
+                        return verificaEdEntra();
+                    });
+                }
+                p.catch(function (e) { msgAccesso(testoErroreAccesso(e), true); }).then(function () { btn.disabled = false; });
+            }
+            function esci() {
+                if (!codaVuota(inAttesa) || syncInCorso) {
+                    if (!confirm("Ci sono modifiche non ancora sincronizzate: uscendo ora andranno perse. Uscire comunque?")) return;
+                }
+                autenticato = false;
+                clearTimeout(syncTimerInvio);
+                Auth.esci().then(function () {
+                    // Non lascia dati finanziari sul dispositivo dopo l'uscita
+                    Object.keys(localStorage).forEach(function (k) { if (k.indexOf("bilancio_") === 0) localStorage.removeItem(k); });
+                    location.reload();
+                });
+            }
+            document.getElementById("accForm").addEventListener("submit", function (ev) { ev.preventDefault(); inviaAccesso(); });
+            Array.prototype.forEach.call(document.querySelectorAll(".link-accesso"), function (b) {
+                b.addEventListener("click", function () { mostraAccesso(b.getAttribute("data-modo")); });
+            });
+            document.getElementById("btnEsci").addEventListener("click", esci);
 
-            avviato = true;
-            sincronizza();
-            setInterval(function () { if (!document.hidden) sincronizza(); }, SYNC_INTERVALLO);
-            document.addEventListener("visibilitychange", function () { if (!document.hidden) sincronizza(); });
-            window.addEventListener("focus", sincronizza);
-            window.addEventListener("online", sincronizza);
-            document.getElementById("movDialog").addEventListener("close", function () { setTimeout(sincronizza, 0); });
-            document.getElementById("catDialog").addEventListener("close", function () { setTimeout(sincronizza, 0); });
+            function iniziaAccesso() {
+                Auth.callback().then(function (r) {
+                    if (r && (r.type === "recovery" || r.type === "invite")) {
+                        tokenInvito = r.token || null;
+                        return mostraAccesso("nuova");
+                    }
+                    if (r) return verificaEdEntra();
+                    return Auth.utente().then(function (u) { if (u) entra(); else mostraAccesso("accedi"); });
+                }).catch(function () {
+                    history.replaceState(null, "", location.pathname);
+                    mostraAccesso("accedi", "Il link non è valido, è scaduto o è già stato usato. Prova ad accedere.", true);
+                });
+            }
+
+            var haCategorieLocali = !!(localStorage.getItem(CAT_STORAGE_KEY) || localStorage.getItem(CAT_STORAGE_KEY_V1));
+            function avviaApp() {
+                carica();
+                caricaCategorieCustom();
+                caricaReport();
+                caricaSaldiIniziali();
+                caricaInAttesa();
+                aggiornaIstantanea();
+                aggiornaCategorie();
+                var annoOggi = new Date().getFullYear();
+                if (annoOggi >= ANNO_INIZIO && annoOggi <= ANNO_FINE) {
+                    annoCorrente = annoOggi;
+                } else {
+                    annoCorrente = ANNO_INIZIO;
+                }
+                selAnno.value = annoCorrente;
+                mostraPagina();
+                cambiaAnno(annoCorrente);
+
+                avviato = true;
+                sincronizza();
+                setInterval(function () { if (!document.hidden) sincronizza(); }, SYNC_INTERVALLO);
+                document.addEventListener("visibilitychange", function () { if (!document.hidden) sincronizza(); });
+                window.addEventListener("focus", sincronizza);
+                window.addEventListener("online", sincronizza);
+                document.getElementById("movDialog").addEventListener("close", function () { setTimeout(sincronizza, 0); });
+                document.getElementById("catDialog").addEventListener("close", function () { setTimeout(sincronizza, 0); });
+            }
+
+            iniziaAccesso();
         })();
     </script>
 </body>

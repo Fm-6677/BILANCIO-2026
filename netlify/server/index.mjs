@@ -26,6 +26,52 @@ function movimentoValido(m) {
     typeof m.importo === "number" && isFinite(m.importo);
 }
 
+// ----- Accesso: solo il titolare (OWNER_EMAIL), con email confermata, può leggere e scrivere i dati -----
+const CACHE_ACCESSO_MS = 60_000;
+const accessi = new Map(); // token -> { utente, scade }
+
+function leggiToken(req) {
+  const c = (req.headers.get("cookie") || "").split(/;\s*/).find((x) => x.startsWith("nf_jwt="));
+  if (!c) return null;
+  try { return decodeURIComponent(c.slice(7)); } catch { return null; }
+}
+
+// Restituisce null se il token non è valido; lancia un errore se Identity non risponde,
+// così un guasto temporaneo non viene scambiato per una sessione scaduta.
+async function utenteDaToken(token) {
+  const noto = accessi.get(token);
+  if (noto && noto.scade > Date.now()) return noto.utente;
+  accessi.delete(token);
+  const r = await fetch(new URL("/.netlify/identity/user", process.env.URL), {
+    headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (r.status === 401 || r.status === 403 || r.status === 404) return null;
+  if (!r.ok) throw new Error(`Identity ha risposto ${r.status}`);
+  const utente = await r.json();
+  if (accessi.size > 200) accessi.clear();
+  accessi.set(token, { utente, scade: Date.now() + CACHE_ACCESSO_MS });
+  return utente;
+}
+
+// Restituisce la risposta di rifiuto, oppure null se l'accesso è consentito
+async function negaAccesso(req) {
+  const titolare = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
+  if (!titolare) return json({ errore: "Accesso non configurato" }, 503);
+  const token = leggiToken(req);
+  if (!token) return json({ errore: "Accesso richiesto" }, 401);
+  let utente;
+  try { utente = await utenteDaToken(token); } catch (e) {
+    console.error(e);
+    return json({ errore: "Verifica dell'accesso non disponibile" }, 503);
+  }
+  if (!utente) return json({ errore: "Accesso richiesto" }, 401);
+  if (!utente.confirmed_at || String(utente.email || "").toLowerCase() !== titolare) {
+    return json({ errore: "Account non autorizzato" }, 403);
+  }
+  return null;
+}
+
 async function versione() {
   const [r] = await db.sql`
     SELECT
@@ -113,6 +159,9 @@ async function sync(req) {
 export default async (req) => {
   const url = new URL(req.url);
   try {
+    const rifiuto = await negaAccesso(req);
+    if (rifiuto) return rifiuto;
+    if (url.pathname === "/api/accesso" && req.method === "GET") return json({ ok: true });
     if (url.pathname === "/api/dati" && req.method === "GET") {
       const v = await versione();
       if (url.searchParams.get("versione") === v) return json({ versione: v, invariato: true });

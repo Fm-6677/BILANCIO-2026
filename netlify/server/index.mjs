@@ -36,13 +36,21 @@ function leggiToken(req) {
   try { return decodeURIComponent(c.slice(7)); } catch { return null; }
 }
 
+// Sul server process.env.URL non è disponibile: l'indirizzo del sito arriva dal contesto della richiesta.
+// Sempre https, perché un redirect da http farebbe perdere l'intestazione di autorizzazione.
+function indirizzoIdentity(context) {
+  const u = new URL("/.netlify/identity/user", context?.site?.url || context?.url);
+  u.protocol = "https:";
+  return u;
+}
+
 // Restituisce null se il token non è valido; lancia un errore se Identity non risponde,
 // così un guasto temporaneo non viene scambiato per una sessione scaduta.
-async function utenteDaToken(token) {
+async function utenteDaToken(token, context) {
   const noto = accessi.get(token);
   if (noto && noto.scade > Date.now()) return noto.utente;
   accessi.delete(token);
-  const r = await fetch(new URL("/.netlify/identity/user", process.env.URL), {
+  const r = await fetch(indirizzoIdentity(context), {
     headers: { authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(5000),
   });
@@ -55,13 +63,13 @@ async function utenteDaToken(token) {
 }
 
 // Restituisce la risposta di rifiuto, oppure null se l'accesso è consentito
-async function negaAccesso(req) {
+async function negaAccesso(req, context) {
   const titolare = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
   if (!titolare) return json({ errore: "Accesso non configurato" }, 503);
   const token = leggiToken(req);
   if (!token) return json({ errore: "Accesso richiesto" }, 401);
   let utente;
-  try { utente = await utenteDaToken(token); } catch (e) {
+  try { utente = await utenteDaToken(token, context); } catch (e) {
     console.error(e);
     return json({ errore: "Verifica dell'accesso non disponibile" }, 503);
   }
@@ -156,10 +164,10 @@ async function sync(req) {
   return json(await statoCompleto());
 }
 
-export default async (req) => {
+export default async (req, context) => {
   const url = new URL(req.url);
   try {
-    const rifiuto = await negaAccesso(req);
+    const rifiuto = await negaAccesso(req, context);
     if (rifiuto) return rifiuto;
     if (url.pathname === "/api/accesso" && req.method === "GET") return json({ ok: true });
     if (url.pathname === "/api/dati" && req.method === "GET") {
